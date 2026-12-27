@@ -1,0 +1,256 @@
+// Puts the pages on the screen and listens to clicks and typing.
+import * as C from './core.js';
+import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf} from './ui.js';
+import {PAGES,WINS,nav,menu as menuHtml,welcome,ham} from './pages.js';
+import {ic} from './art.js';
+import * as sync from './sync.js';
+import {wrap} from './anim.js';
+
+const app=$('#app'),win=$('#win'),dlg=$('#find'),menu=$('#menu');
+let page='month',lastWin='',down=false,wait=false;
+const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location.hash=p};
+
+/* ---- drawing ---- */
+const render=wrap(()=>{
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','set','wa','off','bal','more','move','view','mo','yr','pr'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  // typed but not saved yet, while something else redraws the page
+  const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
+  document.body.classList.toggle('hide',look.hide);
+  if(PAGES[h])page=h;else if(!WINS[h])page='month';
+  const w=WINS[h]&&(S.doc||h=='account'||h=='join')?h:'';
+  document.body.classList.toggle('start',!S.doc);
+  if(!S.doc){if(!app.querySelector('.wel'))app.innerHTML=welcome()}
+  else{
+    if(!S.key)S.key=cur_();
+    const box=['.sheet','.two','main','aside'],y=app.dataset.page==page+S.key+look.view?box.map(b=>$(b)?.scrollTop||0):null;
+    app.innerHTML=nav(page)+`<main>${PAGES[page]()}</main>`;app.dataset.page=page+S.key+look.view;
+    if(y)box.forEach((b,i)=>{if(y[i]&&$(b))$(b).scrollTop=y[i]});
+  }
+  if(w){win.innerHTML=WINS[w]();if(!win.open)win.showModal();if(lastWin==w){win.scrollTop=wy;const l=$$('form input',win);if(kept?.length==l.length)l.forEach((i,n)=>{if(!i.value)i.value=kept[n]})}lastWin=w}
+  else{if(win.open)win.close();lastWin=''}
+  if(sel){const e=$(sel,inApp?app:win.open?win:app);if(e&&e!=document.activeElement){e.focus({preventScroll:true});if(typed){e.value=typed[0];e.setSelectionRange?.(typed[1],typed[2])}else if(e.matches('.a'))e.select()}}
+  openRow();
+  document.title=!S.doc||page=='month'?'Chommik':`${document.querySelector('.pane h1')?.textContent||'Chommik'} · Chommik`;
+});
+// the options under a row open once the click is done: opening them earlier moves the page under the pointer
+function openRow(){if(down)return;const f=document.activeElement,r=f?.matches?.('[data-p=paid],.pm')?null:f?.closest?.('.row');$$('.row.open').forEach(x=>x!=r&&x.classList.remove('open'));r?.classList.add('open')}
+// a redraw between press and release would swallow the click
+const later=()=>{if(down)wait=true;else setTimeout(render)};
+addEventListener('pointerdown',()=>down=true,true);
+for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{down=false;if(wait){wait=false;setTimeout(render,30)}else setTimeout(openRow,30)},true);
+for(const e of['focusin','focusout'])addEventListener(e,()=>setTimeout(openRow));
+
+const day=(v,top)=>Math.min(top,Math.max(1,parseInt(v)||1));
+const focusRow=(g,id,p='a')=>{const f=$(`.row [data-g="${g}"][data-id="${id}"][data-p="${p}"]`);f?.focus();f?.select()};
+const open=k=>{S.key=k;look.view='list';keepLook();go('month')};
+
+/* ---- typing ---- */
+addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.p){
+    const r0=rowOf(d.g,d.id);if(!r0)return;
+    edit((m,doc)=>{
+      const r=m[d.g].find(r=>r.id==d.id);
+      if(d.p=='paid')r.paid=t.checked;
+      else if(d.p=='chg'){r.chg=t.checked;r.est=t.checked&&!r.paid}
+      else if(d.p=='a'){r.a=C.parse(t.value);r.est=false}
+      else if(d.p=='l')r.l=C.parse(t.value)||undefined;
+      else if(d.p=='d')r.d=t.value.trim()?day(t.value,31):undefined;
+      else if(d.p=='m')r.m=+t.value;
+      else if(d.p=='n')r.n=t.value.trim();
+      else if(d.p=='f'){r.f=t.value;if(r.f=='yearly'){r.d??=doc.set.pay;r.m??=C.at(doc,S.key,C.ord(doc,S.key,r.d)).getMonth()+1}}
+    });
+  }
+  else if(d.goal){
+    const v=C.parse(t.value),id=d.goal,at=cur_();
+    if(!S.doc.months[S.key]?.save.some(r=>r.id==id)&&page=='goals')S.key=cur_();
+    goalEdit(id,d.gp=='kind'?{kind:t.value,...(t.value=='loan'?{start:0,at}:{})}:d.gp=='owed'||d.gp=='saved'?{start:v,at}:{[d.gp]:d.gp=='rate'?Math.min(v,200):v});
+    if(d.gp=='kind'&&t.value=='loan'){const r=S.doc.months[S.key].save.find(r=>r.id==id);if(r.p!=1){r.p=1;save()}}
+  }
+  else if(d.set){
+    edit((m,doc)=>{doc.set[d.set]=d.set=='pay'?day(t.value,28):d.set=='early'?+t.value:t.type=='checkbox'?t.checked:t.value});
+    if(d.set=='pay')S.key=cur_();
+    if(d.set=='rem'&&t.checked)allow();
+  }
+  else if('bal'in d){const n=C.clock.now();edit((m,doc)=>{doc.set.bal=t.value.trim()?{a:C.parse(t.value),at:[n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')}:undefined})}
+  else if(d.wa)S.what.a[d.wa]=C.parse(t.value);
+  else if(d.off)S.what.off[d.off]=!t.checked;
+  else if('more'in d)S.what.more=C.parse(t.value);
+  else if(t.name=='c')S.choice=t.value;
+  else return;
+  later();
+});
+addEventListener('input',e=>{
+  const d=e.target.dataset,v=e.target.value;
+  if(e.target.id=='sq')hits();
+});
+const add=(g,i,extra,goal)=>{const id=C.uid();edit((m,doc)=>{m[g].splice(i,0,{id,n:'',a:0,f:'monthly',...(g=='in'?{}:{p:g=='spend'?3:2}),...extra});if(goal)doc.goals[id]={...C.goal(doc,id),kind:goal,at:goal=='loan'?cur_():''}});if(page!='month'){S.key=cur_();look.view='list'}return id};
+function move(g,id,by){
+  const l=mon()[g],i=l.findIndex(r=>r.id==id),j=i+by;if(i<0||j<0||j>=l.length)return;
+  edit(m=>{const [r]=m[g].splice(i,1);m[g].splice(j,0,r)});render();
+}
+const setP=(g,id,p)=>{edit(m=>{m[g].find(r=>r.id==id).p=p});render()};
+
+/* ---- clicks ---- */
+const DO={
+  add:v=>{const id=add(v,mon()[v].length);render();focusRow(v,id,'n')},
+  del:(_,d)=>{const r=rowOf(d.g,d.id);if(!r)return;edit(m=>{m[d.g]=m[d.g].filter(x=>x.id!=d.id)});document.activeElement.blur();render();toast(`${r.n||'The row'} is gone.`,true)},
+  move:(v,d)=>move(d.g,d.id,+v),
+  undo:()=>back(true),
+  hide:()=>{look.hide=!look.hide;keepLook();render()},
+  search:()=>find(),
+  view:v=>{look.view=v;keepLook();render();$(`.vs [data-view="${v}"]`)?.focus()},
+  mo:v=>{S.key=C.shift(S.key,+v);render()},
+  yr:v=>{S.year+=+v;render()},
+  open:v=>open(v),
+  row:v=>{const [g,id]=v.split(':');if(page!='month')S.key=cur_();const p=page;look.view='list';keepLook();if(p!='month'||hash()&&hash()!='month'){after=()=>focusRow(g,id);go('month')}else{render();focusRow(g,id)}},
+  pr:v=>{const [g,id]=v.split(':');setP(g,id,(rowOf(g,id).p||3)%3+1);$(`[data-pr="${v}"]`)?.focus()},
+  sub:(v,d)=>{S.key=cur_();edit(m=>{m.bills.find(r=>r.id==d.id).sub=v=='1'});render()},
+  newgoal:v=>{S.key=cur_();const id=add('save',mon().save.length,v=='rain'?{n:'Rainy day fund',p:2}:v=='loan'?{p:1}:{},v);after=()=>focusRow('save',id,v=='rain'?'a':'n');go('month')},
+  wreset:()=>{S.what={off:{},a:{},more:0};render()},
+  shut:()=>go(page),
+  close:v=>{
+    const k=C.shift(cur_(),-1),l=C.left(S.doc.months[k]);S.key=cur_();
+    edit((m,doc)=>{
+      doc.months[k].closed={to:v,a:l};
+      if(v=='carry')m[l>0?'in':'bills'].push({id:'left-'+k,n:`${l>0?'Left':'Short'} from ${C.title(k)}`,a:Math.abs(l),f:'once',...(l>0?{}:{p:1,paid:true})});
+      else if(v!='none'){const g=C.goal(doc,v);doc.goals[v]={...g,start:g.start+l}}
+    });S.choice='';render();
+  },
+  start:()=>{
+    const d=C.emptyDoc(S.cur,1);S.doc=d;S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n,a,f:'monthly',...x});
+    m.in.push(row('Salary',0,{d:1}));m.bills.push(row('Rent',0,{p:1}));m.spend.push(row('Food',0,{p:1}),row('Transport',0,{p:2}),row('Fun',0,{p:3}));
+    save();go('month');
+  },
+  kick:v=>act(()=>sync.api('kick',{name:v}).then(sync.sync)),
+  leave:()=>act(async()=>{await sync.sync();await sync.api('leave');await sync.sync();toast('You left. Your own budget is back.')}),
+  invite:()=>act(async()=>{const {code}=await sync.api('invite'),url=`${location.origin}${location.pathname}#join-${code}`;
+    try{await navigator.clipboard.writeText(url);toast('The invite link is copied. Send it to them.')}catch{prompt('Copy this link and send it to them:',url)}}),
+  join:async()=>{S.wait=true;S.err='';render();
+    try{await sync.sync();if(sync.behind())throw Error('Your changes are not saved yet. Try again when you are online.');await sync.api('join',{code:S.join});dropJoin();await sync.sync();toast('You share this budget now.');S.wait=false;go('month')}catch(e){S.wait=false;S.err=e.message;render()}},
+  nojoin:()=>{dropJoin();go('month')},
+  to:v=>{S.form=v;S.err='';render();$('[name=name]',win).focus()},
+  copycode:async()=>{try{await navigator.clipboard.writeText(S.code);toast('Copied.')}catch{toast('Copying is blocked here. Write it down.')}},
+  gotcode:()=>{S.code='';entered()},
+  keep:v=>{sync.choose(v);S.ask=false;entered()},
+  out:async()=>{S.wait=true;S.err='';render();await sync.sync();S.wait=false;
+    if(sync.behind()){S.err='Some changes are not in your account yet. Sign out when you are online, or they would be lost.';return render()}
+    await sync.out();localStorage.removeItem('chomik');S.doc=null;S.key='';app.innerHTML='';go('month')},
+  allow:()=>allow(),
+  file:v=>files[v](),
+  wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=undefined});S.key=cur_();go('month');toast('Every row is gone.',true)},
+};
+let after=null;
+addEventListener('click',e=>{
+  const pr=e.target.closest('[data-pr]'),t=pr||e.target.closest('button,tr[data-open]');if(!t||t.disabled)return;
+  const d=t.dataset;
+  if('themeSw'in d){const h=document.documentElement;look.theme=h.dataset.theme=h.dataset.theme=='dark'?'light':'dark';keepLook();return}
+  for(const k in DO)if(k in d)return DO[k](d[k],d);
+});
+menu.addEventListener('beforetoggle',()=>{menu.innerHTML=menuHtml()});
+menu.addEventListener('click',e=>{if(e.target.closest('a,button'))menu.hidePopover()});
+win.addEventListener('cancel',e=>{e.preventDefault();if(!S.code&&!S.ask)go(page)});
+win.addEventListener('mousedown',e=>{if(e.target==win&&!S.code&&!S.ask)go(page)});
+dlg.addEventListener('click',e=>{if(e.target==dlg)dlg.close()});
+addEventListener('hashchange',()=>{
+  if(takeJoin())return;
+  if(hash()!='account'){S.err='';S.code='';if(S.ask){S.ask=false}}
+  render();const f=after;after=null;f?.();
+});
+
+/* ---- priority: drag a row to another level ---- */
+let drag='';
+const calm=()=>$$('.dz').forEach(x=>x.classList.remove('dz'));
+addEventListener('dragstart',e=>{const t=e.target.closest?.('.pr');if(t){drag=t.dataset.k;e.dataTransfer.setData('text/plain','')}});
+addEventListener('dragover',e=>{calm();const t=e.target.closest?.('[data-drop]');if(t&&drag){e.preventDefault();t.classList.add('dz')}});
+addEventListener('drop',e=>{const t=e.target.closest?.('[data-drop]');if(t&&drag){e.preventDefault();const [g,id]=drag.split(':');drag='';down=false;setP(g,id,+t.dataset.drop)}});
+addEventListener('dragend',()=>{drag='';down=false;calm()});
+
+/* ---- keys ---- */
+const back=b=>{document.activeElement?.blur?.();if(undo(b)){if(!S.doc.months[S.key]&&S.key>C.shift(cur_(),12))S.key=cur_();render();toast(b?'Undone.':'Done again.')}else toast(b?'Nothing to undo.':'Nothing to do again.')};
+addEventListener('keydown',e=>{
+  const t=e.target,d=t.dataset,ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(!S.doc)return;
+  if(ctrl&&k=='k'){e.preventDefault();return win.open||find()}
+  const typing=t.matches?.('input:not([type=checkbox],[type=radio])')&&t.value!=t.defaultValue;
+  if(ctrl&&(k=='z'||k=='y')&&!typing&&!win.open&&!dlg.open){e.preventDefault();return back(k=='z'&&!e.shiftKey)}
+  if(t.matches?.('.fld')&&e.key=='Enter'&&!t.form)return t.blur();
+  if(!d?.p)return;
+  if(e.altKey&&(k=='arrowup'||k=='arrowdown')){e.preventDefault();if(typing)t.dispatchEvent(new Event('change',{bubbles:true}));return move(d.g,d.id,k=='arrowup'?-1:1)}
+  if(t.type=='checkbox'||t.tagName=='SELECT')return;
+  if(e.key=='Escape'&&typing){t.value=t.defaultValue;return t.select()}
+  if(e.key=='Enter'){t.blur();setTimeout(()=>{const i=mon()[d.g].findIndex(r=>r.id==d.id);if(i<0)return;const id=add(d.g,i+1);render();focusRow(d.g,id,'n')},10)}
+  if(k=='arrowdown'||k=='arrowup'){const l=$$(`.row [data-p="${d.p}"]`),n=l[l.indexOf(t)+(k=='arrowdown'?1:-1)];if(n){e.preventDefault();n.focus();n.select()}}
+});
+
+/* ---- search ---- */
+const find=()=>{if(!S.doc)return;dlg.innerHTML=`<div class="sb">${ic('search')}<input id="sq" placeholder="Find any row, in any month" aria-label="Search"></div><div id="hits"></div>`;if(!dlg.open)dlg.showModal();hits()};
+function hits(){
+  const v=$('#sq').value.trim().toLowerCase();if(!v){$('#hits').innerHTML='<p class="dim" style="padding:12px 18px">Type a name, like “food”.</p>';return}
+  const l=Object.keys({...S.doc.months,[cur_()]:1}).sort().reverse().flatMap(k=>C.GROUPS.flatMap(g=>C.monthAt(S.doc,k)[g].filter(r=>r.n.toLowerCase().includes(v)).map(r=>({k,g,r})))).slice(0,60);
+  $('#hits').innerHTML=l.length?l.map(({k,g,r})=>`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(r.n)}</span><span class="dim">${C.T[g].split(' ')[0]}</span>${M(r.a)}<span class="dim">${C.title(k).slice(0,3)}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>Nothing called “${esc(v)}”</b>Check the spelling, or try a shorter word.</span></div>`;
+}
+DO.hit=v=>{const [k,g,id]=v.split('|');dlg.close();S.key=k;look.view='list';if((hash()||'month')=='month'){render();focusRow(g,id)}else{after=()=>focusRow(g,id);go('month')}};
+
+/* ---- files ---- */
+const give=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+const pickFile=(accept,then)=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=async()=>{if(i.files[0])then(await i.files[0].text())};i.click()};
+const stamp=()=>{const n=C.clock.now();return [n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
+const files={
+  backup:()=>give(`chommik ${stamp()}.json`,JSON.stringify({app:'chommik',...C.clean(S.doc)},null,1),'application/json'),
+  csv:()=>give(`chommik ${stamp()}.csv`,C.toCsv(S.doc),'text/csv'),
+  open:()=>pickFile('.json,application/json',t=>{let d;try{d=JSON.parse(t)}catch{}if(!d?.months||!d.set)return toast('This is not a Chommik backup. Nothing changed.');
+    d=C.clean(d);const had=!!S.doc;if(had)edit((m,doc)=>{Object.assign(doc,d)});else{setDoc(d);save()}S.key=cur_();go('month');toast('The backup is open.',had)}),
+  import:()=>pickFile('.csv,text/csv,text/plain',t=>{let n=0;S.key=cur_();edit((m,doc)=>{n=C.fromCsv(t,doc)});if(!n){undo();render();return toast('No rows found. The file needs a Name and an Amount column.')}go('month');toast(`${n} row${n>1?'s':''} added.`,true)}),
+};
+
+/* ---- account ---- */
+async function act(f){try{await f();render()}catch(e){toast(e.message)}}
+const takeJoin=()=>{const m=/^#join-([0-9a-f]{32})$/.exec(location.hash);if(!m)return false;S.join=m[1];S.err='';try{sessionStorage.setItem('chomik-join',S.join)}catch{}location.replace(sync.acc?'#join':'#account');return true};
+const dropJoin=()=>{S.join='';try{sessionStorage.removeItem('chomik-join')}catch{}};
+const entered=()=>{if(S.code||S.ask)return render();if(S.doc&&!S.key)S.key=cur_();go(S.join?'join':'month');if(!S.join)toast(`Hello, ${sync.acc.name}.`)};
+addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target.dataset.form,v=Object.fromEntries(new FormData(e.target));if(!f||S.wait)return;
+  S.wait=true;S.err='';render();
+  try{
+    if(f=='remove'){await sync.api('remove',{secret:await sync.secret(sync.acc.name,v.pass)});sync.forget();S.wait=false;toast('Your account is gone. This device keeps its rows.');return go('month')}
+    const r=await sync.enter(f,v);S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
+  }catch(x){S.wait=false;S.err=x.message;render()}
+});
+sync.setup({get:()=>S.doc,put:(d,all)=>{setDoc(d);if(all)S.key=cur_();else if(!S.key)S.key=cur_();later()},changed:()=>{if(win.open)later();if(menu.matches(':popover-open'))menu.innerHTML=menuHtml()}});
+onSave(()=>sync.soon());
+setInterval(()=>{if(document.visibilityState=='visible')sync.sync()},30_000);
+for(const [t,n] of [[document,'visibilitychange'],[window,'online'],[window,'focus']])t.addEventListener(n,()=>{if(document.visibilityState=='visible'){sync.sync();newDay()}});
+// another tab of the same browser changed something
+addEventListener('storage',e=>{if(e.key=='chomik'){if(e.newValue){S.doc=C.clean(JSON.parse(e.newValue));later()}else location.reload()}if(e.key=='chomik-account')location.reload()});
+
+/* ---- a new month starts, bills come close ---- */
+let today='';
+function newDay(){
+  if(!S.doc)return;const now=cur_(),d=stamp();
+  if(!S.doc.months[now]&&Object.keys(S.doc.months).some(k=>k<now)){S.doc.months[now]=C.copyMonth(S.doc,now);save();S.key=now;later()}
+  if(d!=today){if(today){later()}today=d}
+  remind();
+}
+async function allow(){if('Notification'in window&&Notification.permission=='default')await Notification.requestPermission();later();remind()}
+async function remind(){
+  const s=S.doc?.set;if(!s?.rem||!('Notification'in window)||Notification.permission!='granted')return;
+  let told={};try{told=JSON.parse(localStorage.getItem('chomik-told'))||{}}catch{}
+  const k=cur_(),t=C.tod(S.doc,k),reg=await navigator.serviceWorker?.getRegistration();
+  // the days before payday also look into the next month
+  for(const [key,off] of [[k,0],[C.shift(k,1),C.dim(S.doc,k)]])for(const r of C.monthAt(S.doc,key).bills){
+    const o=C.due(S.doc,key,r),n=o==null?-1:o+off-t,id=key+r.id;if(r.paid||n<0||n>s.early||told[id])continue;
+    told[id]=1;const text=`${r.n||'A bill'} is due ${n==0?'today':n==1?'tomorrow':`in ${n} days`}`,o2={body:look.hide?'':eur(r.a),icon:'img/icon-192.png',tag:id};
+    try{reg?reg.showNotification(text,o2):new Notification(text,o2)}catch{}
+  }
+  for(const id in told)if(id.slice(0,7)<C.shift(k,-1))delete told[id];
+  localStorage.setItem('chomik-told',JSON.stringify(told));
+}
+
+/* ---- start ---- */
+const region=(navigator.language||'').split('-')[1],CURS={US:'USD',GB:'GBP',CZ:'CZK',PL:'PLN',HU:'HUF',RO:'RON',SE:'SEK',NO:'NOK',DK:'DKK',CH:'CHF',UA:'UAH',CA:'CAD',AU:'AUD',NZ:'NZD',IN:'INR',JP:'JPY',BR:'BRL',MX:'MXN',TR:'TRY',ZA:'ZAR'};
+S.cur=CURS[region]||'EUR';
+try{S.join=sessionStorage.getItem('chomik-join')||''}catch{}
+if(!takeJoin())render();
+newDay();sync.sync();setInterval(newDay,600_000);
+if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});

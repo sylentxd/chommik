@@ -1,0 +1,22 @@
+# Chommik accounts (index.js). They go live with: npx wrangler deploy
+# The site itself is on GitHub Pages. It is served from here only on your own computer (start.cmd).
+name = "chommik"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "../site"
+binding = "ASSETS"
+run_worker_first = true
+
+# Made once with: npx wrangler d1 create chommik
+[[d1_databases]]
+binding = "DB"
+database_name = "chommik"
+database_id = "47e574e8-a78c-401c-9591-bf8c9bad1210"
+
+[triggers]
+crons = ["17 3 * * *"]
+
+[observability]
+enabled = true

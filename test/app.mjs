@@ -1,0 +1,180 @@
+// Clicks through the whole app in real Chrome, with two "devices" and a real local server.
+// First: cd worker && npm run dev      Then: node test/app.mjs [http://localhost:8787] [folder for pictures]
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,mkdirSync} from 'node:fs';
+import {writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const URL_=process.argv[2]||'http://localhost:8787',PICS=process.argv[3],PORT=9381,zz=ms=>new Promise(r=>setTimeout(r,ms));
+if(PICS)mkdirSync(PICS,{recursive:true});
+const chrome=spawn(process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--hide-scrollbars','--lang=en-IE','--remote-debugging-port='+PORT,'--user-data-dir='+mkdtempSync(join(tmpdir(),'chomik-')),'about:blank'],{stdio:'ignore'});
+const errs=[];let ws,n=0;const wait={},on={};
+for(let i=0;!ws;i++){await zz(200);try{ws=new WebSocket((await(await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl)}catch{if(i>50)throw Error('Chrome did not start')}}
+await new Promise(r=>ws.onopen=r);
+ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){d.error?wait[d.id].no(Error(d.error.message)):wait[d.id].ok(d.result)}
+  else if(d.method=='Runtime.exceptionThrown')errs.push(d.params.exceptionDetails.exception?.description);
+  else if(d.method=='Log.entryAdded'&&d.params.entry.level=='error'&&!/status of 4\d\d|ERR_INTERNET/.test(d.params.entry.text))errs.push(d.params.entry.text+' '+d.params.entry.url)};
+const cdp=(method,params={},sessionId)=>new Promise((ok,no)=>{wait[++n]={ok,no};ws.send(JSON.stringify({id:n,method,params,sessionId}))});
+async function device(w=1440,h=900){
+  const {browserContextId}=await cdp('Target.createBrowserContext'),{targetId}=await cdp('Target.createTarget',{url:'about:blank',browserContextId}),{sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true});
+  const c=(m,p)=>cdp(m,p,sessionId);
+  await c('Runtime.enable');await c('Log.enable');await c('Page.enable');await c('Network.enable');await c('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await cdp('Browser.grantPermissions',{permissions:['clipboardReadWrite','clipboardSanitizedWrite'],browserContextId}).catch(()=>{});
+  // always the same day: 27 December 2026
+  await c('Page.addScriptToEvaluateOnNewDocument',{source:`{const D=Date,off=new D(2026,11,27,12).getTime()-D.now();window.shiftDays=0;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+off+window.shiftDays*864e5)}static now(){return D.now()+off+window.shiftDays*864e5}}}`});
+  const d={c,
+    size:(w,h,mobile=false)=>c('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile}),
+    async ev(x){const r=await c('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(x+' → '+r.exceptionDetails.exception.description);return r.result.value},
+    async until(x,what=x){for(let i=0;i<80;i++){if(await d.ev(`!!(${x})`))return;await zz(100)}if(PICS)await d.pic('failed');throw Error('waited too long for: '+what)},
+    async click(s,o={}){const e=`(${JSON.stringify(s)}.startsWith('text=')?[...document.querySelectorAll('button,a')].find(b=>b.offsetParent&&b.textContent.trim()==${JSON.stringify(s.slice(5))}):document.querySelector(${JSON.stringify(s)}))`;await d.until(e,s);
+      const [x,y]=await d.ev(`{const e=${e};e.scrollIntoView({block:'nearest'});const b=e.getBoundingClientRect();[b.left+b.width/2,b.top+b.height/2]}`);
+      for(const type of ['mousePressed','mouseReleased'])await c('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});await zz(o.wait??120)},
+    async key(key,modifiers=0,code=key,vk){await c('Input.dispatchKeyEvent',{type:'keyDown',key,code,modifiers,windowsVirtualKeyCode:vk??{Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40}[key]??key.toUpperCase().charCodeAt(0),...(key=='Enter'?{text:'\r'}:{})});await c('Input.dispatchKeyEvent',{type:'keyUp',key,code,modifiers});await zz(120)},
+    async type(s,t){const row=/^(\.row:has\(.*\)) \[data-p="(d|l)"\]$/.exec(s);if(row)await d.click(row[1]+' [data-p="n"]',{wait:40});await d.click(s,{wait:40});await d.ev('document.activeElement.select?.()');await c('Input.insertText',{text:t});await zz(40)},
+    async set(s,t){await d.type(s,t);await d.ev('document.activeElement.blur()');await zz(120)},
+    text:async s=>(await zz(/strong|big/.test(s)?550:0),d.ev(`document.querySelector(${JSON.stringify(s)})?.textContent.replace(/\\s+/g,' ').trim()??null`)),
+    async go(p){await d.ev(`location.hash=${JSON.stringify(p)}`);await zz(200)},
+    async load(p=''){await c('Page.navigate',{url:'about:blank'});await c('Page.navigate',{url:URL_+'/'+p});await d.until(`document.querySelector('nav,.wel')`)},
+    async pic(name){if(PICS){await zz(500);await writeFile(join(PICS,name+'.png'),Buffer.from((await c('Page.captureScreenshot')).data,'base64'))}},
+    doc:()=>d.ev(`JSON.parse(localStorage.chomik)`)};
+  await d.size(w,h);return d;
+}
+const ok=(name,a,...b)=>{b=b.length?b[0]:true;assert.deepEqual(a,b,name);console.log('ok  '+name)};
+const R=(g,name,p)=>`.row:has([data-g="${g}"][data-p="n"][value="${name}"]) [data-p="${p}"]`;
+try{
+  const pages=async()=>{const A=globalThis.A=await device();await A.load();
+  await A.pic('01-start');
+  await A.click('text=Start');ok('start: the usual rows are ready',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].map(x=>x.value).join()`),'Salary,Rent,Food,Transport,Fun');ok('start: nothing is late',await A.ev('!document.querySelector("aside").textContent.includes("Late")'));await A.pic('01b-first');
+  await A.go('settings');await A.ev(`{const e=document.querySelector('[data-set=cur]');e.value='EUR';e.dispatchEvent(new Event('change',{bubbles:true}))}`);await A.set('[data-set=pay]','15');await A.go('month');
+  await A.set(R('in','Salary','a'),'2400');await A.set(R('in','Salary','d'),'15');await A.set(R('bills','Rent','a'),'780');await A.set(R('bills','Rent','d'),'1');
+  ok('first month',await A.text('.wa strong'),'€1,620.00');ok('per day',await A.text('.wa p'),'€85.26 a day until payday');
+
+  // rows
+  const addRow=async(g,name,a,x={})=>{await A.click(`[data-add=${g}]`);await A.c('Input.insertText',{text:name});await A.ev('document.activeElement.blur()');await zz(80);await A.set(R(g,name,'a'),a);for(const [p,v] of Object.entries(x))await A.set(R(g,name,p),v)};
+  await addRow('in','Side work','320',{d:'20'});
+  await addRow('bills','Electricity','64',{d:'5'});await addRow('bills','Netflix','13,99',{d:'24'});await addRow('bills','Spotify','11.99',{d:'17'});await addRow('bills','Internet','29',{d:'20'});await addRow('bills','Car insurance','420',{d:'28'});
+  await A.set(R('spend','Food','a'),'268');await A.set(R('spend','Food','l'),'380');await A.set(R('spend','Transport','a'),'74');await A.set(R('spend','Transport','l'),'90');await A.set(R('spend','Fun','a'),'52');await A.set(R('spend','Fun','l'),'100');
+  await addRow('spend','Eating out','128',{l:'120'});
+  await addRow('save','Rainy day fund','200');await addRow('save','Summer trip','150');await addRow('save','Car loan','160');
+  await A.click(R('bills','Car insurance','a'));
+  const change=(s,v)=>A.ev(`{const e=document.querySelector(${JSON.stringify(s)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('change',{bubbles:true}))}`).then(()=>zz(150));
+  await change(R('bills','Car insurance','f'),'yearly');
+  ok('a yearly bill is due in its month',(await A.doc()).months['2026-12'].bills.find(r=>r.n=='Car insurance').m,12);
+  await A.ev('document.activeElement.blur()');
+  const left=2400+320-780-64-13.99-11.99-29-35-268-74-52-128-200-150-160;
+  ok('the sum',await A.text('.wa strong'),'€'+left.toFixed(2));
+  ok('over the limit',(await A.text('.de.bad')),'€8 over');
+  ok('coming up: tomorrow',/^Late.*Spotify/.test(await A.text('aside .up')));
+  for(const x of ['Spotify','Internet','Netflix'])await A.click(R('bills',x,'paid'),{wait:750});
+  ok('paid bills leave the side',await A.text('aside .up'),'TomorrowCar insurance€420.00');
+  await A.click(R('bills','Electricity','n'));await A.ev(`document.querySelector('${R('bills','Electricity','chg').replace(/'/g,"\\'")}').click()`);await zz(150);await A.click(R('bills','Car insurance','n'));await A.pic('02b-open');await A.ev('document.activeElement.blur()');await A.pic('02-month');await A.size(1100,760);await A.pic('02c-narrow');await A.size(1440,900);
+
+  // keyboard: Enter adds, Ctrl+Z takes back, Alt+arrow moves
+  await A.click(R('in','Salary','a'));await A.key('Enter');await zz(150);
+  ok('Enter adds a row below',await A.ev(`document.querySelectorAll('.row [data-g=in][data-p=n]').length`),3);
+  ok('the new row is second and ready to type',await A.ev(`document.activeElement.dataset.p+[...document.querySelectorAll('.row [data-g=in][data-p=n]')].indexOf(document.activeElement)`),'n1');
+  await A.key('z',2,'KeyZ');ok('Ctrl+Z',await A.ev(`document.querySelectorAll('.row [data-g=in][data-p=n]').length`),2);
+  await A.click(R('in','Side work','n'));await A.key('ArrowUp',1);
+  ok('Alt+up moves',await A.ev(`document.querySelector('.row [data-g=in][data-p=n]').value`),'Side work');
+  await A.key('z',2,'KeyZ');
+  await A.click(R('spend','Fun','n'));await zz(50);await A.click(`.row:has([value="Fun"]) [data-del]`);ok('row gone',await A.ev(`!document.querySelector('[value="Fun"]')`));
+  await A.click('#toast button');ok('Undo in the message',await A.ev(`!!document.querySelector('[value="Fun"]')`));
+  await A.click('.row:has([value="Internet"]) [data-pr]');ok('priority click',(await A.doc()).months['2026-12'].bills.find(r=>r.n=='Internet').p,3);
+  await A.click('.row:has([value="Spotify"]) [data-pr]');await A.click('.row:has([value="Electricity"]) [data-pr]');await A.click('.row:has([value="Electricity"]) [data-pr]');
+
+  // views
+  await A.click('[data-view=prio]');ok('priority view',await A.ev(`document.querySelectorAll('.pr').length`),13);await A.pic('03-priority');
+  await A.click('[data-view=cal]');ok('calendar: yearly bill on 28',/28.*Car insurance/.test(await A.ev(`[...document.querySelectorAll('.day')].find(x=>x.textContent.includes('Car ins')).textContent`)));await A.pic('04-calendar');
+  await A.click('[data-view=map]');await A.pic('05-map');await A.click('[data-view=list]');
+  await A.click('[data-hide]');ok('amounts hidden',await A.ev(`document.body.classList.contains('hide')`));await A.click('[data-hide]');
+  await A.key('k',2,'KeyK');await A.c('Input.insertText',{text:'elec'});await zz(100);await A.click('.hit');ok('search opens the row',await A.ev(`document.activeElement.value`),'64.00');await A.ev('document.activeElement.blur()');
+
+  // a past month typed straight into the file, to have history
+  await A.ev(`{const d=JSON.parse(localStorage.chomik),c=structuredClone(d.months['2026-12']);for(const [k,f,s] of [['2026-09',[290,90,80,110],20],['2026-10',[268,81,74,131],151],['2026-11',[308,81,60,96],160]]){const m=structuredClone(c);m.in[1].a=s;m.spend.forEach((r,i)=>r.a=f[i]);m.bills.forEach(r=>{r.paid=true});d.months[k]=m}localStorage.chomik=JSON.stringify(d)}`);
+  await A.load();ok('last month is mentioned',/^November is done/.test(await A.text('.note')));
+  await A.click('[data-mo="-1"]');ok('month before',await A.text('h1'),'November');await A.click('[data-mo="1"]');await A.click('[data-mo="1"]');
+  ok('next month is a fresh copy',await A.ev(`[document.querySelector('h1').textContent,document.querySelector('[data-p=paid]').checked,document.querySelector('[data-g=spend][data-p=a]').value].join()`),'January 2027,false,0.00');
+  ok('looking does not save it',(await A.doc()).months['2027-01'],undefined);await A.click('[data-mo="-1"]');
+
+  // goals
+  await A.go('goals');
+  const gid=async x=>(await A.doc()).months['2026-12'].save.find(r=>r.n==x).id,trip=await gid('Summer trip'),loan=await gid('Car loan'),rain=await gid('Rainy day fund');
+  await A.set(`[data-goal="${trip}"][data-gp=target]`,'1200');
+  ok('goal: four months of 150',/€600 of €1,200/.test(await A.ev(`document.querySelector('[data-goal="${trip}"]').closest('section').textContent`)));
+  ok('goal: ready in',/Ready in April 2027/.test(await A.ev(`document.querySelector('[data-goal="${trip}"]').closest('section').textContent`)));
+  await A.go('month');await change(`select[data-goal="${loan}"]`,'loan');await change(`select[data-goal="${rain}"]`,'rain');await A.go('goals');
+  await A.set(`[data-goal="${loan}"][data-gp=owed]`,'3200');await A.set(`[data-goal="${loan}"][data-gp=rate]`,'6');await A.set(`[data-goal="${loan}"][data-gp=extra]`,'50');
+  ok('loan: extra money helps',/6 months sooner/.test(await A.ev(`document.querySelector('[data-goal="${loan}"]').closest('section').textContent`)));
+  await A.pic('06-goals');
+
+  // year, ahead, what if, subscriptions
+  await A.go('year');ok('year: four months',await A.ev(`document.querySelectorAll('tbody tr').length`),4);await A.pic('07-year');
+  await A.go('ahead');await A.set('[data-bal]','1500');ok('ahead: twelve months',await A.ev(`document.querySelectorAll('.dot').length`),12);await A.pic('08-ahead');
+  await A.go('whatif');const w0=await A.text('aside .top strong');await A.click('.wi:has([aria-label="Keep Netflix"]) .tick');ok('what if: without Netflix',await A.text('aside section:nth-child(2) b'),'€168 more in a year.');await A.pic('09-whatif');ok('what if changes nothing real',(await A.doc()).months['2026-12'].bills.length,6);await A.click('text=Start again');ok('start again',await A.text('aside .top strong'),w0);
+  await A.go('subs');ok('subscriptions found',await A.ev(`document.querySelectorAll('tbody tr').length`),2);await A.pic('10-subs');
+
+  // recap
+  await A.go('month');const l0=await A.text('.wa strong');await A.click('.note a');await zz(400);await A.pic('11-recap');
+  const lNov=await A.text('#win .big');await A.click('#win input[value=carry]');await A.click('text=Done');await A.click('text=Go to December');
+  const f=s=>+s.replace(/[^\d.]/g,'');ok('carried over',Math.abs(f(await A.text('.wa strong'))-f(l0)-f(lNov))<.01);ok('the note is gone',await A.text('.note'),null);
+  await A.go('settings');await A.pic('12-settings');await change('[data-set=cur]','CZK');ok('any currency',/Kč/.test(await A.text('.wa strong')));await change('[data-set=cur]','EUR');
+
+  // a new month arrives while the app is open
+  await A.go('month');await A.ev(`window.shiftDays=20;dispatchEvent(new Event('focus'))`);await zz(300);ok('payday: a new month',await A.text('h1'),'January');ok('bills start unticked',await A.ev(`[...document.querySelectorAll('.row [data-p=paid]')].some(x=>x.checked)`),false);
+  // light, unsafe names
+  await A.load();await A.ev(`{const d=JSON.parse(localStorage.chomik);d.months['2026-12'].in[0].n='<img src=x onerror=window.bad=1>"\\'';d.months['2026-12'].bills[0].id='"><b>';localStorage.chomik=JSON.stringify(d)}`);await A.load();for(const p of ['month','year','goals','ahead','whatif','subs','recap'])await A.go(p);ok('names can’t run code',await A.ev('window.bad??null'),null);
+  await A.go('month');await A.click('nav .more');await A.pic('18-menu');await A.click('[data-theme-sw]');await A.pic('19-light');await A.go('ahead');await A.pic('19b-light-ahead');
+  };
+
+  // accounts: two devices
+  const accounts=async()=>{const A=globalThis.A2=await device();await A.load();
+  await A.ev(`{const m=(f,x)=>({in:[{id:'s',n:'Salary',a:2400,d:15},{id:'w',n:'Side work',a:320,d:20}],bills:[{id:'r',n:'Rent',a:780,d:2,p:1,paid:x},{id:'e',n:'Electricity',a:64,d:5,p:1,paid:x}],spend:[{id:'f',n:'Food',a:f,l:380,p:1},{id:'t',n:'Transport',a:74,l:90,p:2},{id:'u',n:'Fun',a:52,l:100,p:3}],save:[{id:'g',n:'Summer trip',a:150,p:3},{id:'l',n:'Car loan',a:160,p:1}]});localStorage.chomik=JSON.stringify({set:{cur:'EUR',pay:15,bal:{a:1500,at:'2026-12-27'}},months:{'2026-10':m(310,true),'2026-11':m(290,true),'2026-12':m(268,false)},goals:{g:{kind:'save',target:1200},l:{kind:'loan',start:3200,at:'2026-12',rate:6}}})}`);await A.load();
+  await A.go('account');await A.click('text=Make an account');await A.pic('13-account');
+  const me='peter'+Date.now().toString(36).slice(-6),you='anna'+Date.now().toString(36).slice(-6);
+  await A.type('[name=name]',me);await A.type('[name=pass]','hamster in a wallet');await A.key('Enter');
+  await A.until(`document.querySelector('.code')`);const code=await A.text('.code');await A.pic('14-code');await A.click('text=I have it');
+  await A.until(`JSON.parse(localStorage['chomik-account']).v>0`,'the first upload');
+  const B=await device(390,844);await B.size(390,844,true);await B.load();await B.pic('20-phone-start');await B.go('account');
+  await B.type('[name=name]',me.toUpperCase());await B.type('[name=pass]','wrong password');await B.key('Enter');await B.until(`document.querySelector('[role=alert]')`);
+  ok('wrong password',await B.text('[role=alert]'),'The name or the password is not right.');
+  await B.type('[name=pass]','hamster in a wallet');await B.key('Enter');await B.until(`document.querySelector('.wa')`);
+  ok('the second device has the budget',await B.text('.wa strong'),await A.text('.wa strong'));await zz(1500);await B.pic('21-phone-month');
+  // both change something at the same time
+  const both=()=>Promise.all([A,B].map(d=>d.ev(`dispatchEvent(new Event('focus'))`)));
+  await A.set(R('spend','Food','a'),'300');await B.set(R('spend','Transport','a'),'80');
+  await A.click('[data-add=spend]');await A.c('Input.insertText',{text:'Gifts'});await A.ev('document.activeElement.blur()');
+  await zz(1800);await both();await zz(1200);await both();await zz(1200);
+  const pick=async d=>(await d.doc()).months['2026-12'].spend.map(r=>r.n+r.a).join();
+  ok('both changes are on both devices',[await pick(A),await pick(B)].every(x=>/Food300/.test(x)&&/Transport80/.test(x)&&/Gifts0/.test(x)));
+  // offline
+  await B.c('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  await B.set(R('spend','Fun','a'),'70');await zz(1800);ok('offline: kept on the device',/Fun70/.test(await pick(B)));
+  await B.c('Page.reload');await zz(1500);ok('offline: the app still opens',await B.ev(`!!document.querySelector('.wa')`));
+  await B.c('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+  await zz(300);await both();await zz(2000);await both();await zz(1500);ok('back online: it arrives',/Fun70/.test(await pick(A)));
+  for(const p of ['year','goals','ahead','whatif','subs']){await B.go(p);await B.pic('22-phone-'+p)}
+
+  // sharing
+  const C=await device();await C.load();await C.click('text=Start');await C.pic('15-empty');await C.click('[data-add=in]');await C.c('Input.insertText',{text:'Annas pay'});await C.ev('document.activeElement.blur()');
+  await C.go('account');await C.click('text=Make an account');await C.type('[name=name]',you);await C.type('[name=pass]','another long one');await C.key('Enter');await C.click('text=I have it');await zz(800);
+  await A.go('settings');await A.ev(`navigator.clipboard.writeText=async t=>{window.link=t}`);await A.click('[data-invite]');await A.until('window.link');const link=await A.ev('link');
+  await C.load(link.split('/').pop());await C.pic('16-join');await C.click('text=Join');await C.until(`document.querySelector('[value="Side work"]')`);ok('the partner sees the shared budget',await C.text('.wa strong')!=null);
+  await C.set(R('in','Side work','a'),'400');await zz(1800);await both();await zz(1500);ok('the partner’s change arrives',(await A.doc()).months['2026-12'].in.find(r=>r.n=='Side work').a,400);
+  await A.go('settings');await A.until(`document.querySelector('[data-kick]')`);await A.pic('17-shared');await A.click('[data-kick]');await zz(600);await C.ev(`dispatchEvent(new Event('focus'))`);await C.until(`document.querySelector('[value="Annas pay"]')`,'the own budget to come back');
+  ok('removed: own budget is back',await C.ev(`!document.querySelector('[value="Side work"]')`));
+  await C.load(link.split('/').pop());await C.click('text=Join');await C.until(`document.querySelector('[role=alert]')`);ok('an invite works once',/used already/.test(await C.text('[role=alert]')));
+
+  // forgot the password, sign out, delete
+  await A.go('month');await zz(300);await A.go('account');await A.click('[data-out]');await A.until(`document.querySelector('.wel')`);ok('signed out: the device is empty',await A.ev(`localStorage.chomik??null`),null);
+  await A.go('account');await A.click('text=I forgot my password');await A.type('[name=name]',me);await A.type('[name=code]',code);await A.type('[name=pass]','a brand new password');await A.key('Enter');await A.until(`document.querySelector('.code')`);
+  ok('a new code',await A.text('.code')!=code);await A.click('text=I have it');await A.until(`document.querySelector('.wa')`);
+  await B.ev(`dispatchEvent(new Event('focus'))`);await B.until(`!localStorage['chomik-account']`,'the other device to be signed out');ok('the old password’s devices are out',true);
+  await A.go('account');await A.type('[name=pass]','a brand new password');await A.click('text=Delete my account');await A.until(`!localStorage['chomik-account']`);ok('account gone, rows stay',(await A.doc()).months['2026-12'].in.length>0);
+
+  };
+  await Promise.all([pages(),accounts()]);
+  assert.deepEqual(errs,[],'errors on the page');console.log('\napp: all good');
+}catch(e){if(PICS){await globalThis.A?.pic('failed');await globalThis.A2?.pic('failed2')};console.log('FAILED '+e.message,process.env.DUMP?JSON.stringify(await globalThis.A?.doc()):'');if(errs.length)console.log(errs);process.exitCode=1}
+finally{await cdp('Browser.close').catch(()=>{});chrome.kill()}
+process.exit();
