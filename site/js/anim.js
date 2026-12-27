@@ -16,7 +16,7 @@ function roll(el,from){const to=el.textContent,n=s=>parse(s.replace('−',''))*(
 export const wrap=draw=>()=>{const render=wrap;const had=!!$('.pane'),nums=$$(NUMS).map(e=>e.textContent),bars=$$(BARS).map(e=>box(e).width),old=new Map(items().map(e=>[idOf(e),box(e)])),ends=$('.ends')&&box($('.ends'));
  const ups=$$('aside .up').map(e=>({k:e.querySelector('.tick').dataset.id,b:box(e),e})),was=last,slide=had&&!!was.mo&&S.key!=was.mo&&!!$('.pane [data-mo]')&&/^(#month)?$/.test(was.p)&&/^(#month)?$/.test(location.hash)&&!still.matches;
  const out=slide?$$('.pane>:not(header):not(.note)').map(e=>ghost(e)):[],leaving=S.key==was.mo?ups.filter(u=>was.paid[u.k]===false&&mon().bills.find(r=>r.id==u.k)?.paid).map(u=>ghost(u.e,u.b)):[];
- const eyes=$('.ey')?.style.transform||'';draw();const now=snap();last=now;if(!had||!$('.pane')){out.concat(leaving).forEach(c=>c.remove());return}
+ const eyes=$('.ey')?.style.transform||'';draw();const now=snap();last=now;if(now.p!=was.p)document.body.classList.remove('flow');if(!had||!$('.pane')){out.concat(leaving).forEach(c=>c.remove());return}
  if($('.ey')){$('.ey').style.transform=eyes;look()}
  const same=now.v==was.v&&now.p==was.p,rows=same&&!slide;
  // numbers and bars move from where they were

@@ -46,7 +46,7 @@ try{
   const pages=async()=>{const A=globalThis.A=await device();await A.load();
   await A.pic('01-start');
   await A.click('text=Start');ok('start: the usual rows are ready',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].map(x=>x.value).join()`),'Salary,Rent,Food,Transport,Fun');ok('start: nothing is late',await A.ev('!document.querySelector("aside").textContent.includes("Late")'));await A.pic('01b-first');
-  await A.go('settings');await A.ev(`{const e=document.querySelector('[data-set=cur]');e.value='EUR';e.dispatchEvent(new Event('change',{bubbles:true}))}`);await A.set('[data-set=pay]','15');await A.go('month');
+  await A.go('settings');ok('start: euro',(await A.doc()).set.cur,'EUR');await A.set('[data-set=pay]','15');await A.go('month');
   await A.set(R('in','Salary','a'),'2400');await A.set(R('in','Salary','d'),'15');await A.set(R('bills','Rent','a'),'780');await A.set(R('bills','Rent','d'),'1');
   ok('first month',await A.text('.wa strong'),'€1,620.00');ok('per day',await A.text('.wa p'),'€85.26 a day until payday');
 
@@ -118,13 +118,45 @@ try{
   await A.go('month');const l0=await A.text('.wa strong');await A.click('.note a');await zz(400);await A.pic('11-recap');
   const lNov=await A.text('#win .big');await A.click('#win input[value=carry]');await A.click('text=Done');await A.click('text=Go to December');
   const f=s=>+s.replace(/[^\d.]/g,'');ok('carried over',Math.abs(f(await A.text('.wa strong'))-f(l0)-f(lNov))<.01);ok('the note is gone',await A.text('.note'),null);
-  await A.go('settings');await A.pic('12-settings');await change('[data-set=cur]','CZK');ok('any currency',/Kč/.test(await A.text('.wa strong')));await change('[data-set=cur]','EUR');
+  await A.go('settings');await A.pic('12-settings');await change('[data-set=cur]','CZK');ok('six currencies',await A.ev(`[...document.querySelectorAll('[data-set=cur] option')].map(o=>o.value).join()`),'EUR,USD,GBP,CZK,PLN,CAD');ok('another currency',/Kč/.test(await A.text('.wa strong')));await change('[data-set=cur]','EUR');
 
   // a new month arrives while the app is open
   await A.go('month');await A.ev(`window.shiftDays=20;dispatchEvent(new Event('focus'))`);await zz(300);ok('payday: a new month',await A.text('h1'),'January');ok('bills start unticked',await A.ev(`[...document.querySelectorAll('.row [data-p=paid]')].some(x=>x.checked)`),false);
   // light, unsafe names
   await A.load();await A.ev(`{const d=JSON.parse(localStorage.chomik);d.months['2026-12'].in[0].n='<img src=x onerror=window.bad=1>"\\'';d.months['2026-12'].bills[0].id='"><b>';localStorage.chomik=JSON.stringify(d)}`);await A.load();for(const p of ['month','year','goals','ahead','whatif','subs','recap'])await A.go(p);ok('names can’t run code',await A.ev('window.bad??null'),null);
   await A.go('month');await A.click('nav .more');await A.pic('18-menu');await A.click('[data-theme-sw]');await A.pic('19-light');await A.go('ahead');await A.pic('19b-light-ahead');
+  };
+
+  // the smaller tools: tips, prices, jar, wishes, no pay, no-spend days, bank file, history, paper
+  const tools=async()=>{const A=globalThis.A3=await device();await A.load();const change=(s,v)=>A.ev(`{const e=document.querySelector(${JSON.stringify(s)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('change',{bubbles:true}))}`).then(()=>zz(200));
+  await A.click('text=Start');ok('tip: pay first',await A.text('.tip'),'Start here: type your pay');await A.pic('30-tip');
+  await A.set(R('in','Salary','a'),'2400');ok('tip: then the rent',await A.text('.tip'),'Now your rent');await A.set(R('bills','Rent','a'),'780');ok('tip: then spending',await A.text('.tip'),'What did you spend so far?');await A.set(R('spend','Food','a'),'60');ok('tips are gone',await A.text('.tip'),null);
+  await A.ev(`{const m=(net,food,paid)=>({in:[{id:'s',n:'Salary',a:2400,d:15},{id:'w',n:'Side work',a:320,d:20}],bills:[{id:'r',n:'Rent',a:780,d:2,p:1,paid},{id:'e',n:'Electricity',a:64,d:5,p:1,paid},{id:'n',n:'Netflix',a:net,d:24,paid:true},{id:'sp',n:'Spotify',a:11.99,d:17,paid:true},{id:'i',n:'Internet',a:29,d:20,paid:true},{id:'c',n:'Car insurance',a:420,d:28,m:12,f:'yearly',p:1},{id:'t',n:'Holiday home tax',a:120,d:1,m:6,f:'yearly',p:1}],spend:[{id:'f',n:'Food',a:food,l:380,p:1},{id:'b',n:'Transport',a:34,l:90,p:2},{id:'u',n:'Fun',a:52,l:100,p:3},{id:'o',n:'Eating out',a:58,l:120,p:3}],save:[{id:'g',n:'Rainy day fund',a:200,p:2},{id:'h',n:'Summer trip',a:150,p:3},{id:'l',n:'Car loan',a:160,p:1}]});localStorage.chomik=JSON.stringify({set:{cur:'EUR',pay:15},months:{'2026-10':m(11.99,310,true),'2026-11':m(11.99,290,true),'2026-12':m(13.99,168,false)},goals:{g:{kind:'rain',start:1900},h:{kind:'save',target:1200},l:{kind:'loan',start:3200,at:'2026-11',rate:6}}});localStorage.removeItem('chomik-days')}`);await A.load();
+  ok('a new price is shown',await A.text('.row:has([value=Netflix]) .chg'),'€2.00');await A.click('.fr [data-free="2026-12-26"]');await A.click('.fr [data-free="2026-12-25"]');ok('no-spend days',await A.text('.fr+p'),'2 this month, 2 in a row.');await A.pic('31-month');
+  await A.click('[data-view=cal]');await A.click('.cal [data-free="2026-12-20"]');ok('no-spend day in the calendar',(await A.doc()).free['2026-12-20'],1);await A.pic('32-calendar');await A.click('[data-view=list]');
+  await A.go('goals');ok('jar',/€420 of €420.*€70 of €120/.test(await A.ev(`[...document.querySelectorAll('.jr')].map(x=>x.textContent).join(' ')`)));
+  for(const [n,a] of [['New bike','650'],['Headphones','180'],['Sofa','1900']]){await A.click('[data-wadd]');await A.c('Input.insertText',{text:n});await A.ev('document.activeElement.blur()');await zz(80);const id=(await A.doc()).wish.at(-1).id;await A.set(`[data-wish="${id}"][data-wp=a]`,a)}
+  ok('wishes get a month',await A.ev(`[...document.querySelectorAll('.ws>span:nth-child(3)')].map(x=>x.textContent).join()`),await A.ev(`import('./js/core.js').then(C=>C.wishes(JSON.parse(localStorage.chomik)).map(({n})=>n?C.title(C.shift('2026-12',n))+' '+C.shift('2026-12',n).slice(0,4):'This month').join())`));
+  await A.pic('33-goals');await A.ev(`document.querySelector('.ws').scrollIntoView()`);await A.pic('33b-wishes');
+  await A.click('.ws:nth-of-type(2) [data-wup]');const wid=(await A.doc()).wish[0];await A.click(`[data-wbuy="${wid.id}"]`);ok('bought: it is spending now',(await A.doc()).months['2026-12'].spend.at(-1).n,wid.n);await A.click('#toast button');ok('and Undo takes it back',(await A.doc()).wish.length,3);
+  await A.go('whatif');ok('no pay: how long',/would last .* months/.test(await A.ev(`document.querySelector('aside').textContent`)));await A.click('[data-nopay]');ok('no pay: tried',/^−/.test(await A.text('aside .top strong')));await A.pic('34-nopay');
+  await A.go('subs');ok('price in subscriptions',/up €2.00 since December/.test(await A.ev(`document.querySelector('tbody').textContent`)));await A.pic('35-subs');
+  // a bank file, in the old Windows letters
+  await A.go('bank');await A.ev(`{const t='D\\xe1tum;Suma;Mena;N\\xe1zov\\r\\n15.12.2026;2 410,00;EUR;ACME MZDA\\r\\n16.12.2026;-54,20;EUR;LIDL 0123 BRATISLAVA\\r\\n18.12.2026;-31,80;EUR;LIDL 0456 KO\\x8aICE\\r\\n19.12.2026;-9,40;EUR;BOLT.EU RIDE\\r\\n20.12.2026;-29,00;EUR;ORANGE INTERNET\\r\\n21.12.2026;-24,50;EUR;PIZZERIA NAPOLI\\r\\n22.12.2026;-39,00;EUR;KVETY U ANNY\\r\\n23.12.2026;-66,00;EUR;ELEKTRINA ZSE\\r\\n01.09.2026;-5,00;EUR;STARE';const b=Uint8Array.from(t,c=>c.charCodeAt());HTMLInputElement.prototype.click=function(){Object.defineProperty(this,'files',{value:[new File([b],'v.csv')]});this.onchange()}}`);
+  await A.pic('36-bank-open');await A.click('[data-file=bank]');await A.until(`document.querySelector('.bp')`);ok('bank: letters are right',await A.ev(`document.querySelector('.bk').textContent.includes('KOŠICE')`));await A.pic('37-bank');
+  ok('bank: guesses',await A.ev(`[...document.querySelectorAll('.bp select')].map(s=>s.value).join()`),'bills:e,,spend:o,bills:i,spend:b,spend:f,spend:f,in:s');
+  await change('.bp [data-bk="1"]','new');await A.click('[data-bankadd]');const m=(await A.doc()).months['2026-12'];ok('bank: added',[m.spend[0].a,m.spend.at(-1).n,m.spend.at(-1).a,m.bills[1].a,m.bills[1].paid,m.in[0].a],[254,'Kvety U Anny',39,66,true,2410]);
+  await A.go('bank');await A.click('[data-file=bank]');await A.until(`document.querySelector('.bp')`);ok('bank: never twice',await A.ev(`document.querySelectorAll('.bp.done').length`),8);await A.go('month');
+  // the next day: history, and back
+  await A.ev('window.shiftDays=1');await A.set(R('bills','Rent','a'),'800');await A.click(R('bills','Rent','paid'),{wait:700});await A.go('history');ok('history: two days',await A.ev(`[...document.querySelectorAll('.hs h2')].map(x=>x.firstChild.textContent).join()`),'Today,Yesterday');ok('history: what changed',/Rent: €780.00 to €800.00/.test(await A.text('.hs')));await A.pic('38-history');
+  await A.click('[data-back]');ok('history: back',(await A.doc()).months['2026-12'].bills[0].a,780);await A.click('#toast button');ok('history: and Undo',(await A.doc()).months['2026-12'].bills[0].a,800);
+  // paper, rows, the wallet
+  await A.ev(`dispatchEvent(new Event('beforeprint'))`);await A.size(760,1075);await A.c('Emulation.setEmulatedMedia',{media:'print'});ok('paper: only the month',await A.ev(`getComputedStyle(document.querySelector('#app')).display+document.querySelectorAll('#paper table').length`),'none4');await A.pic('39-paper');await A.c('Emulation.setEmulatedMedia',{media:''});await A.size(1440,900);
+  await A.go('settings');await A.click('[data-roomy="1"]');await A.pic('40-settings');await A.go('month');ok('roomy rows',await A.ev(`document.querySelector('.row').offsetHeight>=44`));await A.pic('41-roomy');await A.go('settings');await A.click('[data-roomy=""]');await A.go('month');
+  const box=()=>A.ev(`{const b=document.querySelector('.wl').getBoundingClientRect();({x:0,y:0,width:b.width,height:b.height,l:b.left})}`);for(const [i,a] of [['0','1700'],['1','1900'],['2','2400'],['3','4400']]){await A.set(R('in','Salary','a'),a);ok('wallet '+i,await A.ev(`!!document.querySelector('.wa.w${i}')`));await A.pic('42-wallet-'+i)}
+  await A.click('nav .more');await A.pic('43-menu');await A.click('[data-theme-sw]');await A.set(R('in','Salary','a'),'2400');await A.pic('44-light');await A.go('goals');await A.pic('44b-light-goals');
+  await A.size(390,844,true);await A.go('month');await A.pic('45-phone-light');await A.click('[data-fold=bills]');ok('phone: a card opens',await A.ev(`!!document.querySelector('.row:has([value=Rent])').offsetParent`));await A.pic('46-phone-open');await A.click('[data-fold=bills]');ok('phone: and closes',await A.ev(`!document.querySelector('.row:has([value=Rent])').offsetParent`));
+  await A.click('nav .more');await A.click('[data-theme-sw]');await zz(200);await A.ev('document.querySelector("#menu").hidePopover()').catch(()=>{});await A.pic('47-phone');await A.go('goals');await A.ev(`document.querySelector('.jr').scrollIntoView({block:'center'})`);await A.pic('48-phone-goals');
   };
 
   // accounts: two devices
@@ -161,6 +193,9 @@ try{
   await A.go('settings');await A.ev(`navigator.clipboard.writeText=async t=>{window.link=t}`);await A.click('[data-invite]');await A.until('window.link');const link=await A.ev('link');
   await C.load(link.split('/').pop());await C.pic('16-join');await C.click('text=Join');await C.until(`document.querySelector('[value="Side work"]')`);ok('the partner sees the shared budget',await C.text('.wa strong')!=null);
   await C.set(R('in','Side work','a'),'400');await zz(1800);await both();await zz(1500);ok('the partner’s change arrives',(await A.doc()).months['2026-12'].in.find(r=>r.n=='Side work').a,400);
+  // who paid what
+  await A.go('month');await A.click(R('bills','Rent','n'));await A.ev(`{const e=document.querySelector('.row.open [data-p=by]');e.value='${me}';e.dispatchEvent(new Event('change',{bubbles:true}))}`);await A.ev('document.activeElement.blur()');await zz(150);if(!(await A.doc()).months['2026-12'].bills.find(r=>r.n=='Rent').paid)await A.click(R('bills','Rent','paid'),{wait:700});ok('who owes whom',await A.text('.ow'),you+' owes you€390.00');await A.pic('17b-owes');
+  await zz(1800);await C.ev(`dispatchEvent(new Event('focus'))`);await C.until(`document.querySelector('.ow')`);ok('the partner sees it too',await C.text('.ow'),'You owe '+me+'€390.00');
   await A.go('settings');await A.until(`document.querySelector('[data-kick]')`);await A.pic('17-shared');await A.click('[data-kick]');await zz(600);await C.ev(`dispatchEvent(new Event('focus'))`);await C.until(`document.querySelector('[value="Annas pay"]')`,'the own budget to come back');
   ok('removed: own budget is back',await C.ev(`!document.querySelector('[value="Side work"]')`));
   await C.load(link.split('/').pop());await C.click('text=Join');await C.until(`document.querySelector('[role=alert]')`);ok('an invite works once',/used already/.test(await C.text('[role=alert]')));
@@ -173,8 +208,8 @@ try{
   await A.go('account');await A.type('[name=pass]','a brand new password');await A.click('text=Delete my account');await A.until(`!localStorage['chomik-account']`);ok('account gone, rows stay',(await A.doc()).months['2026-12'].in.length>0);
 
   };
-  await Promise.all([pages(),accounts()]);
+  await Promise.all([pages(),accounts(),tools()]);
   assert.deepEqual(errs,[],'errors on the page');console.log('\napp: all good');
-}catch(e){if(PICS){await globalThis.A?.pic('failed');await globalThis.A2?.pic('failed2')};console.log('FAILED '+e.message,process.env.DUMP?JSON.stringify(await globalThis.A?.doc()):'');if(errs.length)console.log(errs);process.exitCode=1}
+}catch(e){if(PICS){await globalThis.A?.pic('failed');await globalThis.A2?.pic('failed2');await globalThis.A3?.pic('failed3')};console.log('FAILED '+e.message,process.env.DUMP?JSON.stringify(await globalThis.A?.doc()):'');if(errs.length)console.log(errs);process.exitCode=1}
 finally{await cdp('Browser.close').catch(()=>{});chrome.kill()}
 process.exit();

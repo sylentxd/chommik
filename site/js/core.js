@@ -4,6 +4,7 @@ export const PER={weekly:52/12,monthly:1,yearly:1/12,once:1};
 export const PR={1:['Must pay','Home, food and what you owe'],2:['Important','Pay these next'],3:['Can wait','Cut here first when money is short']};
 export const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 export const KINDS={save:'Savings goal',rain:'Rainy day fund',loan:'Loan'};
+export const CURS={EUR:'Euro (EUR)',USD:'US Dollar (USD)',GBP:'British Pound (GBP)',CZK:'Czech Koruna (CZK)',PLN:'Polish Zloty (PLN)',CAD:'Canadian Dollar (CAD)'};
 export const EARLY={1:'1 day',3:'3 days',7:'1 week'};
 export const clock={now:()=>new Date()};
 export const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijklmnopqrstuvwxyz234567'[b&31]).join('');
@@ -21,12 +22,11 @@ export function parse(s){
 export const emptyMonth=()=>({in:[],bills:[],spend:[],save:[]});
 export const emptyDoc=(cur='EUR',pay=1)=>({set:{cur,pay,rem:false,early:1},months:{},goals:{}});
 const amount=v=>{v=Number(v);return v>0?Math.min(v,1e12):0},int=(v,a,b)=>{v=Math.round(Number(v));return v>=a&&v<=b?v:0};
-const ID=/^[a-z0-9-]{1,24}$/,KEY=/^\d{4}-(0[1-9]|1[0-2])$/;
-export const goodCur=c=>{try{new Intl.NumberFormat('en',{style:'currency',currency:c});return /^[A-Z]{3}$/.test(c)}catch{return false}};
+const ID=/^[a-z0-9-]{1,24}$/,KEY=/^\d{4}-(0[1-9]|1[0-2])$/,TO=/^(in|bills|spend|save):[a-z0-9-]{1,24}$/,SEEN=/^\d{4}-\d\d\|(new|(in|bills|spend|save):[a-z0-9-]{1,24})$/;
 // Backup files, the account and a partner's edits all pass through here before they reach the page.
 export function clean(d){
   if(!d||typeof d!='object')return emptyDoc();
-  const s=d.set||{},o=emptyDoc(goodCur(s.cur)?s.cur:'EUR',int(s.pay,1,28)||1);
+  const s=d.set||{},o=emptyDoc(Object.hasOwn(CURS,s.cur)?s.cur:'EUR',int(s.pay,1,28)||1);
   o.set.rem=!!s.rem;o.set.early=EARLY[s.early]?+s.early:1;
   if(s.bal&&/^\d{4}-\d\d-\d\d$/.test(s.bal.at))o.set.bal={a:amount(s.bal.a),at:s.bal.at};
   for(const k of Object.keys(d.months||{}).filter(k=>KEY.test(k)).sort()){
@@ -39,6 +39,7 @@ export function clean(d){
       if(int(r.d,1,31))x.d=int(r.d,1,31);
       if(int(r.m,1,12))x.m=int(r.m,1,12);
       if(g=='spend'&&amount(r.l))x.l=amount(r.l);
+      if((g=='bills'||g=='spend')&&typeof r.by=='string'&&r.by)x.by=r.by.slice(0,24);
       if(g=='bills')for(const b of['paid','chg','est','sub'])if(typeof r[b]=='boolean'&&(r[b]||b=='sub'))x[b]=r[b];
       m[g].push(x);
     }
@@ -48,6 +49,13 @@ export function clean(d){
     const g=d.goals[id]||{};
     o.goals[id]={kind:Object.hasOwn(KINDS,g.kind)?g.kind:'save',target:amount(g.target),start:amount(g.start),at:KEY.test(g.at)?g.at:'',rate:Math.min(amount(g.rate),200),extra:amount(g.extra)};
   }
+  // the parts most budgets don't have stay out of the file until they are used
+  const day=/^\d{4}-\d\d-\d\d$/,some=(k,v)=>{if(Object.keys(v).length)o[k]=v},pairs=(x,ok,max)=>Object.fromEntries(Object.entries(x&&typeof x=='object'?x:{}).filter(ok).sort((a,b)=>a.join()<b.join()?-1:1).slice(-max));
+  const wid=new Set;
+  some('wish',(Array.isArray(d.wish)?d.wish:[]).filter(w=>w&&typeof w=='object').slice(0,100).map(w=>{const id=ID.test(w.id)&&!wid.has(w.id)?w.id:uid();wid.add(id);return {id,n:String(w.n??'').slice(0,80),a:amount(w.a)}}));
+  some('free',pairs(d.free,([k,v])=>day.test(k)&&v===1,800));
+  some('seen',pairs(d.seen,([k,v])=>/^[a-z0-9]{1,16}$/.test(k)&&SEEN.test(v),3000));
+  some('shops',pairs(d.shops,([k,v])=>/^[a-z ]{3,40}$/.test(k)&&TO.test(v),1000));
   return o;
 }
 
@@ -171,9 +179,9 @@ export function toCsv(doc,comma=(1.5).toLocaleString().includes(',')){
   const rows=Object.keys(doc.months).sort().flatMap(k=>GROUPS.flatMap(g=>doc.months[k][g].map(r=>[k,T[g],r.n,n(r.a)||'0',r.f,r.d||'',n(r.l),r.paid?'yes':''])));
   return '﻿'+[HEAD,...rows].map(r=>r.map(q).join(sep)).join('\r\n')+'\r\n';
 }
-export function table(text){
+export function table(text,by){
   text=text.replace(/^﻿/,'');
-  const first=text.split(/\r?\n/)[0],sep=['\t',';',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0],rows=[];
+  const first=text.split(/\r?\n/)[0],sep=by||['\t',';',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0],rows=[];
   let row=[],c='',q=false;
   for(let i=0;i<text.length;i++){const x=text[i];
     if(q){if(x=='"'){if(text[i+1]=='"'){c+='"';i++}else q=false}else c+=x}
@@ -200,4 +208,144 @@ export function fromCsv(text,doc){
     n++;
   }
   return n;
+}
+
+/* ---- what a name is about: picks the row's icon, and the row a bank payment belongs to ---- */
+export const plain=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ł/g,'l');
+const w=s=>new RegExp('\\b('+s+')\\b');
+const CATS=[
+  ['fork',w('eating out|restaurants?|restauracia|restaurace|restauracja|cafe|coffee|kaviaren|mcdonald\\w*|kfc|burger|pizza|pizzeria|bistro|starbucks|costa|subway|wolt|foodora|bolt food|uber eats|deliveroo|just eat|takeaway|fast food|lunch|obed\\w*|pub|bar')],
+  ['umb',w('rainy|emergency|savings?|uspory|rezerva')],['gift',w('gifts?|presents?|darcek|darek|prezent|christmas')],
+  ['bank',w('loans?|credit|debt|uver|pozicka|pujcka|kredyt|lease|leasing')],['shield',w('insurance|poisten\\w*|poistovna|pojist\\w*|ubezpiecz\\w*|allianz|generali|uniqa|kooperativa|axa|pzu')],
+  ['home',w('rent|mortgage|housing|flat|apartment|najom|najem|hypoteka|czynsz|sprava domu|council tax')],['bolt',w('electric\\w*|energy|energie|power|heating|gas|water|elektrin\\w*|plyn|prad|voda|kurenie|zse|sse|innogy|cez|tauron|pge|british gas|octopus')],
+  ['wifi',w('internet|wifi|broadband|upc')],['phone',w('phone|mobile|mobil|telefon|telekom|orange|o2|vodafone|t-mobile|4ka|play|ee|rogers|bell|telus')],['music',w('spotify|music|deezer|tidal|audible')],
+  ['tv',w('netflix|disney\\+?|hbo|max|tv|youtube|prime video|apple tv|streaming')],['trip',w('trip|holidays?|vacation|travel|hotel|booking|airbnb|dovolenka|dovolena|wakacje|ryanair|wizz air|easyjet')],
+  ['game',w('fun|cinema|kino|games?|steam|playstation|xbox|nintendo|hobby|hobbies|party|zabava')],['gym',w('gym|fitness|sports?|multisport')],
+  ['car',w('car|auto|parking|parkovanie|fuel|petrol|diesel|benzin|shell|omv|slovnaft|orlen|benzina|esso|bp|mol')],['bus',w('bus|train|transport|tram|metro|taxi|uber|bolt|mhd|zssk|cestovanie|doprava|flixbus|regiojet|pkp|tfl|trainline|ztm|dpp|ceske drahy')],
+  ['cart',w('food|grocer\\w*|supermarket|potraviny|jedlo|jidlo|zakupy|lidl|tesco|kaufland|billa|albert|penny|aldi|coop|jednota|fresh|terno|sainsbury\\w*|asda|morrisons|waitrose|biedronka|zabka|carrefour|auchan|rohlik|kosik|walmart|loblaws|sobeys|costco|metro inc|spar|rewe|edeka')],
+  ['shirt',w('clothes|clothing|shoes|oblecenie|obleceni|ubrania|zara|h&m|zalando|c&a|about you|decathlon|deichmann|primark')],['heart',w('health|pharmacy|doctor|dentist|medicine|lekaren|lekarna|apteka|zubar|dr max|benu|boots|rossmann|dm|drogeria')],
+  ['paw',w('pets?|dogs?|cats?|vet|pes|macka')],['kid',w('kids?|child\\w*|school|baby|nursery|toys?|skola|skolka|deti|dzieci')],['work',w('salary|wages?|pay|paycheck|payroll|work|job|bonus|vyplata|mzda|plat|wynagrodzenie|pensja|pension')],
+];
+export const cat=n=>{const s=plain(n);return CATS.find(c=>c[1].test(s))?.[0]||''};
+
+/* ---- a file from the bank: finds the date, the text and the amount, whatever the columns are called ---- */
+const dated=l=>{ // 27.12.2026, 2026-12-27 or 12/27/2026: a second number over 12 can only be a day
+  const re=/^\s*(\d{1,2})[-./]\s?(\d{1,2})[-./]\s?(\d{4}|\d{2})(?!\d)/,us=l.some(s=>+re.exec(s)?.[2]>12),p=x=>String(x).padStart(2,'0');
+  return s=>{let y,m,d,x=/^\s*(\d{4})[-./]?(\d{2})[-./]?(\d{2})(?!\d)/.exec(s);if(x)[,y,m,d]=x;else if(x=re.exec(s))[y,m,d]=us?[x[3],x[1],x[2]]:[x[3],x[2],x[1]];else return '';
+    if(y.length==2)y='20'+y;return m>=1&&m<=12&&d>=1&&d<=31?`${y}-${p(+m)}-${p(+d)}`:''}};
+const signed=s=>parse(s)*(/^\s*\(|[-−–]\s?\D{0,4}\d|\d\s?[-−]\s*$/.test(s)?-1:1);
+const hash=s=>{let h=2166136261,g=5381;for(const c of s){h=Math.imul(h^c.codePointAt(),16777619);g=Math.imul(g,33)^c.codePointAt()}return (h>>>0).toString(36)+(g>>>0).toString(36)};
+function payments(rows){
+  const H={date:/\bdat(e|um|a)\b|buchungstag/,amount:/amount|suma|castka|kwota|betrag|objem|ciastka|^value$/,out:/debit|paid out|money out|withdraw|vydaj|obciaz/,into:/credit|paid in|money in|deposit|prijem|uznan/,not:/balance|zostatok|zustatek|saldo|currency|mena|waluta/},
+    N=[/merchant|payee|recipient|counterparty|obchodnik|protistran|prijemca|prijemce|partner|odbiorca|nadawca|empfanger|^name$|nazov|nazev/,/descr|popis|opis|tytul|details|memo|narrative|text|poznamka|sprava|zprava|verwendung|transaction$/];
+  const hi=rows.slice(0,40).findIndex(r=>{const c=r.map(plain);return c.some(x=>H.date.test(x))&&c.some(x=>H.amount.test(x)||H.out.test(x))}),h=hi<0?[]:rows[hi].map(x=>plain(x).trim()),body=rows.slice(hi+1),w=Math.max(0,...body.slice(0,50).map(r=>r.length));
+  const col=i=>body.map(r=>(r[i]??'').trim()),all=[...Array(w).keys()],pick=(re,not)=>all.find(i=>h[i]!=null&&re.test(h[i])&&!(not&&not.test(h[i])));
+  const share=(i,ok)=>{const v=col(i).filter(Boolean);return v.length?v.filter(ok).length/v.length:0};
+  const isDate=i=>share(i,s=>dated([s])(s))>.7,di=all.find(i=>H.date.test(h[i]||'')&&isDate(i))??all.find(isDate);if(di==null)return [];
+  const money=s=>/\d/.test(s)&&/^[-−–+(]?\s*[^\d\s-]{0,3}\s?[-−–+]?[\d\s.,\u00a0]+\)?\s?[^\d\s]{0,3}[-−]?$/.test(s);
+  let ai=pick(H.amount,H.not),oi=pick(H.out,H.not),ii=pick(H.into,H.not);
+  if(ai!=null&&share(ai,money)<.6)ai=undefined;
+  if(ai==null&&(oi==null||ii==null||oi==ii))ai=all.find(i=>i!=di&&!isDate(i)&&!H.not.test(h[i]||'')&&share(i,s=>money(s)&&/[.,]\d\d\D*$/.test(s))>.7);
+  const sideways=ai==null?-1:all.findIndex(i=>i!=ai&&share(i,s=>/^(debet|debit|dbit|dt|d|kredit|credit|crdt|ct|c)$/i.test(s))==1);
+  if(ai==null&&(oi==null||ii==null))return [];
+  const names=N.flatMap(re=>all.filter(i=>re.test(h[i]||''))),long=all.filter(i=>i!=di&&i!=ai&&share(i,s=>/[a-z]{3}/i.test(s))>.5).sort((a,b)=>col(b).join('').length-col(a).join('').length);
+  const when=dated(col(di)),out=[],same={};
+  for(const r of body){
+    const d=when(r[di]??''),n=((names.length?names:long).map(i=>(r[i]??'').trim()).find(x=>/\p{L}{2}/u.test(x))||long.map(i=>(r[i]??'').trim()).find(Boolean)||'').replace(/\s+/g,' ').slice(0,80);
+    let a=ai!=null?signed(r[ai]??''):parse(r[ii]??'')-parse(r[oi]??'');
+    if(sideways>=0)a=Math.abs(a)*(/^d/i.test((r[sideways]??'').trim())?-1:1);
+    if(!d||!a)continue;
+    const s=`${d}|${a}|${n}`;same[s]=(same[s]||0)+1;out.push({id:hash(s+'|'+same[s]).slice(0,16),d,n,a});
+  }
+  return out;
+}
+export const bank=text=>[';','\t',',','|'].map(s=>payments(table(text,s))).reduce((a,b)=>b.length>a.length?b:a);
+export const keyOf=(doc,d)=>key(+d.slice(0,4),+d.slice(5,7)-1-(+d.slice(8)<doc.set.pay?1:0));
+// "Card payment LIDL 0123 Bratislava" and "LIDL 0456 Bratislava" are the same shop
+export const shop=n=>plain(n).replace(/[^a-z]+/g,' ').split(' ').filter(x=>x.length>2&&!/^(card|payment|platba|kartou|nakup|purchase|pos|visa|mastercard|debit|transaction|transakcia|transakce|karta|karty|platnosc|zakup|przelew|prevod|transfer|direct|the|www|com|ltd|sro|spol)$/.test(x)).slice(0,2).join(' ').slice(0,40);
+export function place(doc,p){
+  const m=monthAt(doc,keyOf(doc,p.d)),to=doc.shops?.[shop(p.n)],[g0,i0]=(to||'').split(':');
+  if(to&&m[g0].some(r=>r.id==i0))return to;
+  const t=' '+plain(p.n)+' ',c=cat(p.n),l=p.a>0?['in']:['bills','save','spend'];
+  for(const ok of [r=>plain(r.n).trim().length>2&&t.includes(plain(r.n).trim()),r=>c&&cat(r.n)==c&&!(l[0]=='bills'&&m.bills.includes(r)&&['cart','fork'].includes(c)),r=>p.a>0&&Math.abs(r.a-p.a)<=p.a*.02])
+    for(const g of l){const r=m[g].find(ok);if(r)return g+':'+r.id}
+  return '';
+}
+// banks shout: KVETY U ANNY becomes Kvety U Anny
+const calm=n=>n==n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-/])\p{L}/gu,x=>x.toUpperCase()):n;
+// Spending adds up. A bill or a pay takes the real amount, and more payments of the same row in that month add to it.
+export function addBank(doc,list){
+  const seen=doc.seen??={},shops=doc.shops??={},made={};let n=0;
+  for(const p of list){
+    if(!p.to||seen[p.id])continue;
+    const k=keyOf(doc,p.d),m=doc.months[k]??=copyMonth(doc,k),v=Math.abs(p.a),name=shop(p.n);let to=p.to;
+    if(to=='new'){
+      const g=p.a>0?'in':'spend',x=k+g+(name||p.n);
+      const r=made[x]??=(r=>(m[g].push(r),r))({id:uid(),n:calm(p.n).slice(0,40)||'From the bank',a:0,f:'once',...(g=='in'?{}:{p:3})});
+      r.a=cents(r.a+v);
+    }else{
+      const [g,id]=to.split(':');let r=m[g].find(r=>r.id==id);
+      if(!r){const old=Object.values(doc.months).flatMap(x=>x[g]).find(r=>r.id==id);if(!old)continue;const {paid,est,...y}=old;m[g].push(r={...y,a:0})}
+      const back=(g=='in')!=(p.a>0)?-1:1,more=g=='spend'||Object.values(seen).includes(k+'|'+to);
+      if(r.f!='weekly'||g=='spend')r.a=Math.max(0,cents((more?r.a:0)+back*v));
+      if(r.est)r.est=false;
+      if(g=='bills')r.paid=true;
+      if(name.length>2)shops[name]=to;
+    }
+    seen[p.id]=k+'|'+to;n++;
+  }
+  return n;
+}
+
+/* ---- small answers ---- */
+// yearly bills: a twelfth each month, so the money is there when the bill comes
+export function jar(doc){
+  const cur=curKey(doc),l=monthAt(doc,cur).bills.filter(r=>r.f=='yearly'&&r.m&&r.a).map(r=>{
+    let i=0;const x={...r,d:r.d||doc.set.pay};while(i<12&&(due(doc,shift(cur,i),x)==null||!i&&r.paid))i++;
+    return {r,k:shift(cur,i),has:cents(r.a*(12-i)/12)}});
+  return {l:l.sort((a,b)=>a.k<b.k?-1:1),has:cents(l.reduce((t,x)=>t+x.has,0)),a:cents(l.reduce((t,x)=>t+x.r.a/12,0))};
+}
+// what stays each month when nothing special happens
+export const spare=doc=>{const k=curKey(doc),m=monthAt(doc,k);return cents(GROUPS.reduce((t,g)=>t+m[g].filter(r=>r.f!='once').reduce((s,r)=>s+(g=='spend'?usual(doc,k,r):per(r)),0)*(g=='in'?1:-1),0))};
+// the wish list is bought from top to bottom: in how many months each thing is affordable
+export function wishes(doc){let t=0;const s=spare(doc);return (doc.wish||[]).map(w=>{t+=w.a;return {w,n:w.a?s>0?Math.max(0,Math.ceil(t/s-1e-9)-1):null:undefined}})}
+// how long the savings last without any pay
+export function lasts(doc){
+  const k=curKey(doc),m=monthAt(doc,k),money=cents(m.save.filter(r=>!isLoan(doc,r)).reduce((t,r)=>t+saved(doc,r.id),0)+(doc.set.bal?.a||0)),must=mustPay(doc,k);
+  const all=cents(sum(m,'bills',r=>r.f!='once')+m.spend.filter(r=>r.f!='once').reduce((t,r)=>t+usual(doc,k,r),0)+sum(m,'save',r=>isLoan(doc,r)));
+  return {money,all,must};
+}
+// a new price: the last time a bill cost something else, and the month the new price came
+export function price(doc,k,r){
+  if(r.chg||r.f=='once'||!r.a)return null;let since=k;
+  for(const x of before(doc,k).reverse()){const o=doc.months[x].bills.find(y=>y.id==r.id);if(!o||o.f!=r.f||!o.a)return null;if(Math.abs(o.a-r.a)>.004)return {by:cents(r.a-o.a),was:o.a,since};since=x}
+  return null;
+}
+// days without spending
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+export const dayBack=n=>{const d=clock.now();return ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n))};
+export const dayAt=(doc,k,o)=>ymd(at(doc,k,o));
+export function freeDays(doc,k){
+  const f=doc.free||{},n=dim(doc,k);let c=0,row=0;for(let i=0;i<n;i++)if(f[dayAt(doc,k,i)])c++;
+  let i=f[dayBack(0)]?0:1;while(f[dayBack(i)]){row++;i++}return {c,row};
+}
+// who pays back whom: rows someone paid for are shared equally; unticked bills don't count yet
+export function settle(m,people){
+  const l=[...m.bills.filter(r=>r.paid),...m.spend].filter(r=>people.includes(r.by)),paid=Object.fromEntries(people.map(p=>[p,0]));let all=0;
+  for(const r of l){const v=r.f=='weekly'?per(r):r.a;paid[r.by]+=v;all+=v}
+  const left=people.map(p=>({p,v:paid[p]-all/people.length})),out=[];
+  while(left.length>1){const a=left.reduce((x,y)=>y.v<x.v?y:x),b=left.reduce((x,y)=>y.v>x.v?y:x),v=Math.min(-a.v,b.v);if(!(v>.004))break;out.push({from:a.p,to:b.p,a:cents(v)});a.v+=v;b.v-=v}
+  return {paid,out};
+}
+// what is different between two versions of the budget, in words the page can show
+export function changes(a,b){
+  const out=[],name=r=>r.n||'No name';
+  for(const k of Object.keys({...a.months,...b.months}).sort()){
+    const x=a.months[k],y=b.months[k];if(!x||!y){if(y?GROUPS.some(g=>y[g].length):x)out.push({k,t:y?'new':'gone'});continue}
+    for(const g of GROUPS){const o=new Map(x[g].map(r=>[r.id,r]));
+      for(const r of y[g]){const q=o.get(r.id);o.delete(r.id);if(!q)out.push({k,t:'add',n:name(r),a:r.a});else if(q.a!=r.a)out.push({k,t:'amount',n:name(r),was:q.a,a:r.a});else if(!!q.paid!=!!r.paid)out.push({k,t:r.paid?'paid':'unpaid',n:name(r)});else if(!same(q,r))out.push({k,t:'edit',n:name(r)})}
+      for(const r of o.values())out.push({k,t:'del',n:name(r),a:r.a})}
+  }
+  if(!same(a.goals,b.goals)||!same(a.set,b.set)||!same(a.wish,b.wish)||!same(a.free,b.free))out.push({t:'other'});
+  return out;
 }

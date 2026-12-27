@@ -1,7 +1,7 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
-import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf} from './ui.js';
-import {PAGES,WINS,nav,menu as menuHtml,welcome,ham} from './pages.js';
+import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays} from './ui.js';
+import {PAGES,WINS,nav,menu as menuHtml,welcome,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
 import {wrap} from './anim.js';
@@ -12,10 +12,10 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','set','wa','off','bal','more','move','view','mo','yr','pr'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
-  document.body.classList.toggle('hide',look.hide);
+  document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
   if(PAGES[h])page=h;else if(!WINS[h])page='month';
   const w=WINS[h]&&(S.doc||h=='account'||h=='join')?h:'';
   document.body.classList.toggle('start',!S.doc);
@@ -41,7 +41,7 @@ for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{down=false;i
 for(const e of['focusin','focusout'])addEventListener(e,()=>setTimeout(openRow));
 
 const day=(v,top)=>Math.min(top,Math.max(1,parseInt(v)||1));
-const focusRow=(g,id,p='a')=>{const f=$(`.row [data-g="${g}"][data-id="${id}"][data-p="${p}"]`);f?.focus();f?.select()};
+const focusRow=(g,id,p='a')=>{if(shut(g)){(look.fold??={})[g]=false;keepLook();render()}const f=$(`.row [data-g="${g}"][data-id="${id}"][data-p="${p}"]`);f?.focus();f?.select()};
 const open=k=>{S.key=k;look.view='list';keepLook();go('month')};
 
 /* ---- typing ---- */
@@ -57,6 +57,7 @@ addEventListener('change',e=>{
       else if(d.p=='l')r.l=C.parse(t.value)||undefined;
       else if(d.p=='d')r.d=t.value.trim()?day(t.value,31):undefined;
       else if(d.p=='m')r.m=+t.value;
+      else if(d.p=='by')r.by=t.value||undefined;
       else if(d.p=='n')r.n=t.value.trim();
       else if(d.p=='f'){r.f=t.value;if(r.f=='yearly'){r.d??=doc.set.pay;r.m??=C.at(doc,S.key,C.ord(doc,S.key,r.d)).getMonth()+1}}
     });
@@ -72,6 +73,8 @@ addEventListener('change',e=>{
     if(d.set=='pay')S.key=cur_();
     if(d.set=='rem'&&t.checked)allow();
   }
+  else if(d.wish)edit((m,doc)=>{const w=doc.wish.find(w=>w.id==d.wish);if(d.wp=='a')w.a=C.parse(t.value);else w.n=t.value.trim()});
+  else if(d.bk){const p=S.bank[d.bk],s=C.shop(p.n);for(const x of S.bank)if(x==p||s&&!x.to&&C.shop(x.n)==s&&x.a>0==p.a>0)x.to=t.value}
   else if('bal'in d){const n=C.clock.now();edit((m,doc)=>{doc.set.bal=t.value.trim()?{a:C.parse(t.value),at:[n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')}:undefined})}
   else if(d.wa)S.what.a[d.wa]=C.parse(t.value);
   else if(d.off)S.what.off[d.off]=!t.checked;
@@ -108,7 +111,18 @@ const DO={
   sub:(v,d)=>{S.key=cur_();edit(m=>{m.bills.find(r=>r.id==d.id).sub=v=='1'});render()},
   newgoal:v=>{S.key=cur_();const id=add('save',mon().save.length,v=='rain'?{n:'Rainy day fund',p:2}:v=='loan'?{p:1}:{},v);after=()=>focusRow('save',id,v=='rain'?'a':'n');go('month')},
   wreset:()=>{S.what={off:{},a:{},more:0};render()},
-  shut:()=>go(page),
+  shut:()=>{S.bank=null;go(page)},
+  fold:v=>{(look.fold??={})[v]=!shut(v);keepLook();render()},
+  roomy:v=>{look.roomy=!!v;keepLook();render()},
+  print:()=>print(),
+  free:v=>{const k=S.key;S.key=cur_();edit((m,doc)=>{const f=doc.free??={};if(f[v])delete f[v];else f[v]=1});S.key=k;render()},
+  wadd:()=>{const id=C.uid();S.key=cur_();edit((m,doc)=>{(doc.wish??=[]).push({id,n:'',a:0})});render();$(`[data-wish="${id}"]`).focus()},
+  wdel:v=>{const w=S.doc.wish.find(w=>w.id==v);edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v)});render();toast(`${w.n||'The wish'} is gone.`,true)},
+  wup:v=>{edit((m,doc)=>{const i=doc.wish.findIndex(w=>w.id==v);if(i>0)doc.wish.splice(i-1,0,...doc.wish.splice(i,1))});render()},
+  wbuy:v=>{const w=S.doc.wish.find(w=>w.id==v);S.key=cur_();edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v);m.spend.push({id:C.uid(),n:w.n,a:w.a,f:'once',p:3})});render();toast(`${w.n||'It'} is in your spending now.`,true)},
+  nopay:()=>{for(const r of C.monthAt(S.doc,cur_()).in)S.what.off[r.id]=true;render()},
+  bankadd:()=>{const l=S.bank;let n=0;S.key=cur_();edit((m,doc)=>{n=C.addBank(doc,l)});S.bank=null;look.view='list';keepLook();go('month');toast(`${n} payment${n>1?'s':''} added.`,true)},
+  back:v=>{const x=days().find(x=>x.d==v);if(!x)return;S.key=cur_();edit((m,doc)=>swap(doc,C.clean(x.doc)));go('month');toast('Your budget is back to how it was.',true)},
   close:v=>{
     const k=C.shift(cur_(),-1),l=C.left(S.doc.months[k]);S.key=cur_();
     edit((m,doc)=>{
@@ -118,7 +132,7 @@ const DO={
     });S.choice='';render();
   },
   start:()=>{
-    const d=C.emptyDoc(S.cur,1);S.doc=d;S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n,a,f:'monthly',...x});
+    const d=C.emptyDoc();S.doc=d;S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n,a,f:'monthly',...x});
     m.in.push(row('Salary',0,{d:1}));m.bills.push(row('Rent',0,{p:1}));m.spend.push(row('Food',0,{p:1}),row('Transport',0,{p:2}),row('Fun',0,{p:3}));
     save();go('month');
   },
@@ -135,11 +149,12 @@ const DO={
   keep:v=>{sync.choose(v);S.ask=false;entered()},
   out:async()=>{S.wait=true;S.err='';render();await sync.sync();S.wait=false;
     if(sync.behind()){S.err='Some changes are not in your account yet. Sign out when you are online, or they would be lost.';return render()}
-    await sync.out();localStorage.removeItem('chomik');S.doc=null;S.key='';app.innerHTML='';go('month')},
+    await sync.out();localStorage.removeItem('chomik');forgetDays();S.doc=null;S.key='';app.innerHTML='';go('month')},
   allow:()=>allow(),
   file:v=>files[v](),
-  wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=undefined});S.key=cur_();go('month');toast('Every row is gone.',true)},
+  wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=doc.wish=doc.free=doc.seen=doc.shops=undefined});S.key=cur_();go('month');toast('Every row is gone.',true)},
 };
+const swap=(doc,d)=>{for(const k in doc)delete doc[k];Object.assign(doc,d)};
 let after=null;
 addEventListener('click',e=>{
   const pr=e.target.closest('[data-pr]'),t=pr||e.target.closest('button,tr[data-open]');if(!t||t.disabled)return;
@@ -151,9 +166,11 @@ menu.addEventListener('beforetoggle',()=>{menu.innerHTML=menuHtml()});
 menu.addEventListener('click',e=>{if(e.target.closest('a,button'))menu.hidePopover()});
 win.addEventListener('cancel',e=>{e.preventDefault();if(!S.code&&!S.ask)go(page)});
 win.addEventListener('mousedown',e=>{if(e.target==win&&!S.code&&!S.ask)go(page)});
+addEventListener('beforeprint',()=>{$('#paper').innerHTML=paper()});
 dlg.addEventListener('click',e=>{if(e.target==dlg)dlg.close()});
 addEventListener('hashchange',()=>{
   if(takeJoin())return;
+  if(hash()!='bank')S.bank=null;
   if(hash()!='account'){S.err='';S.code='';if(S.ask){S.ask=false}}
   render();const f=after;after=null;f?.();
 });
@@ -194,13 +211,20 @@ DO.hit=v=>{const [k,g,id]=v.split('|');dlg.close();S.key=k;look.view='list';if((
 
 /* ---- files ---- */
 const give=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-const pickFile=(accept,then)=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=async()=>{if(i.files[0])then(await i.files[0].text())};i.click()};
+// many banks still save files the old Windows way
+const words=async f=>{const b=await f.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1250').decode(b)}};
+const pickFile=(accept,then)=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=async()=>{if(i.files[0])then(await words(i.files[0]))};i.click()};
 const stamp=()=>{const n=C.clock.now();return [n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
 const files={
   backup:()=>give(`chommik ${stamp()}.json`,JSON.stringify({app:'chommik',...C.clean(S.doc)},null,1),'application/json'),
   csv:()=>give(`chommik ${stamp()}.csv`,C.toCsv(S.doc),'text/csv'),
   open:()=>pickFile('.json,application/json',t=>{let d;try{d=JSON.parse(t)}catch{}if(!d?.months||!d.set)return toast('This is not a Chommik backup. Nothing changed.');
-    d=C.clean(d);const had=!!S.doc;if(had)edit((m,doc)=>{Object.assign(doc,d)});else{setDoc(d);save()}S.key=cur_();go('month');toast('The backup is open.',had)}),
+    d=C.clean(d);const had=!!S.doc;if(had)edit((m,doc)=>swap(doc,d));else{setDoc(d);save()}S.key=cur_();go('month');toast('The backup is open.',had)}),
+  bank:()=>pickFile('.csv,.txt,text/csv,text/plain',t=>{
+    const l=C.bank(t),first=Object.keys(S.doc.months).sort()[0]||cur_(),k=p=>C.keyOf(S.doc,p.d),ok=l.filter(p=>k(p)>=first&&k(p)<=cur_());
+    if(!l.length)return toast('No payments found. The file needs a date and an amount on each line.');
+    if(!ok.length)return toast('All payments in this file are from before your first month.');
+    S.bankOld=l.length-ok.length;S.bank=ok.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0).map(p=>({...p,to:C.place(S.doc,p)}));render()}),
   import:()=>pickFile('.csv,text/csv,text/plain',t=>{let n=0;S.key=cur_();edit((m,doc)=>{n=C.fromCsv(t,doc)});if(!n){undo();render();return toast('No rows found. The file needs a Name and an Amount column.')}go('month');toast(`${n} row${n>1?'s':''} added.`,true)}),
 };
 
@@ -217,7 +241,7 @@ addEventListener('submit',async e=>{
     const r=await sync.enter(f,v);S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
   }catch(x){S.wait=false;S.err=x.message;render()}
 });
-sync.setup({get:()=>S.doc,put:(d,all)=>{setDoc(d);if(all)S.key=cur_();else if(!S.key)S.key=cur_();later()},changed:()=>{if(win.open)later();if(menu.matches(':popover-open'))menu.innerHTML=menuHtml()}});
+sync.setup({get:()=>S.doc,put:(d,all)=>{setDoc(d);if(all)forgetDays();if(all)S.key=cur_();else if(!S.key)S.key=cur_();later()},changed:()=>{if(win.open)later();if(menu.matches(':popover-open'))menu.innerHTML=menuHtml()}});
 onSave(()=>sync.soon());
 setInterval(()=>{if(document.visibilityState=='visible')sync.sync()},30_000);
 for(const [t,n] of [[document,'visibilitychange'],[window,'online'],[window,'focus']])t.addEventListener(n,()=>{if(document.visibilityState=='visible'){sync.sync();newDay()}});
@@ -248,8 +272,6 @@ async function remind(){
 }
 
 /* ---- start ---- */
-const region=(navigator.language||'').split('-')[1],CURS={US:'USD',GB:'GBP',CZ:'CZK',PL:'PLN',HU:'HUF',RO:'RON',SE:'SEK',NO:'NOK',DK:'DKK',CH:'CHF',UA:'UAH',CA:'CAD',AU:'AUD',NZ:'NZD',IN:'INR',JP:'JPY',BR:'BRL',MX:'MXN',TR:'TRY',ZA:'ZAR'};
-S.cur=CURS[region]||'EUR';
 try{S.join=sessionStorage.getItem('chomik-join')||''}catch{}
 if(!takeJoin())render();
 newDay();sync.sync();setInterval(newDay,600_000);

@@ -51,4 +51,49 @@ for(const comma of [true,false]){const d=C.clean(doc);d.months['2026-12'].spend.
 eq(C.fromCsv(t,n),16);eq(C.left(n.months['2026-11']),C.left(d.months['2026-11']));eq(n.months['2026-12'].spend.at(-1).n,'=1+1; "x"');eq(n.months['2026-12'].in[0].id,n.months['2026-11'].in[0].id);assert.ok(t.includes("'=1+1"))}
 // a row that stopped in December doesn't come back from November
 {const n=C.emptyDoc('EUR',15);C.fromCsv('Month,Group,Name,Amount\n2026-11,Bills,Gym,30\n2026-12,Bills,Rent,700',n);eq(n.months['2026-12'].bills.map(r=>r.n),['Rent'])}
+
+// icons
+for(const [n,c] of [['Rent','home'],['Car insurance','shield'],['Car loan','bank'],['Food','cart'],['Eating out','fork'],['Netflix','tv'],['Transport','bus'],['Elektrina','bolt'],['Salary','work'],['Carpet',''],['Nájom','home']])eq(C.cat(n),c,n);
+
+// bank files: Slovak with a preamble, English with two columns, American dates, no header
+const B={
+  sk:'Účet;SK00 0000\r\nObdobie;12/2026\r\n\r\nDátum zaúčtovania;Suma;Mena;Názov protistrany;Zostatok\r\n16.12.2026;-54,20;EUR;LIDL 0123 BRATISLAVA;1 200,00\r\n20.12.2026;"-1 020,00";EUR;"Domáci; nájom";180,00\r\n15.12.2026;2 400,00;EUR;Firma mzda;2 580,00\r\n',
+  uk:'Date,Description,Money Out,Money In,Balance\n16/12/2026,CARD PAYMENT TESCO 99,54.20,,100\n17/12/2026,ACME PAYROLL,,"2,400.00",2500\n',
+  us:'Date,Description,Amount\n12/16/2026,Walmart,-54.20\n12/28/2026,Payroll,2400.00\n',
+  bare:'2026-12-16;Lidl;-54.20\n2026-12-17;Uber;-9.80\n',
+  side:'Datum;Typ;Popis;Suma\n16.12.2026;Debet;Lidl;54,20\n17.12.2026;Kredit;Mzda;2400,00\n'};
+const got=t=>C.bank(t).map(p=>[p.d,p.n,p.a]);
+eq(got(B.sk),[['2026-12-16','LIDL 0123 BRATISLAVA',-54.2],['2026-12-20','Domáci; nájom',-1020],['2026-12-15','Firma mzda',2400]]);
+eq(got(B.uk),[['2026-12-16','CARD PAYMENT TESCO 99',-54.2],['2026-12-17','ACME PAYROLL',2400]]);
+eq(got(B.us),[['2026-12-16','Walmart',-54.2],['2026-12-28','Payroll',2400]]);
+eq(got(B.bare),[['2026-12-16','Lidl',-54.2],['2026-12-17','Uber',-9.8]]);eq(got(B.side),[['2026-12-16','Lidl',-54.2],['2026-12-17','Mzda',2400]]);
+eq(C.bank('hello\nworld'),[]);eq(C.bank('<html><p>a, b; c</p>'),[]);
+{const d=C.emptyDoc('EUR',15);d.months['2026-12']={in:[{id:'s',n:'Salary',a:2300,f:'monthly'}],bills:[{id:'r',n:'Nájom',a:1000,f:'monthly',p:1}],spend:[{id:'f',n:'Food',a:10,f:'monthly',p:1}],save:[]};
+const l=C.bank(B.sk).map(p=>({...p,to:C.place(d,p)}));eq(l.map(p=>p.to),['spend:f','bills:r','in:s']);eq(C.addBank(d,l),3);
+const m=d.months['2026-12'];eq([m.in[0].a,m.bills[0].a,m.bills[0].paid,m.spend[0].a],[2400,1020,true,64.2]);
+eq(C.addBank(d,l),0);eq(m.spend[0].a,64.2); // the same file twice counts once
+const two=[{id:'x1',d:'2026-12-18',n:'Kvety Anna',a:-20,to:'new'},{id:'x2',d:'2026-12-19',n:'Kvety Anna',a:-5,to:'new'},{id:'x3',d:'2026-12-20',n:'Firma mzda',a:100,to:'in:s'},{id:'x4',d:'2026-12-20',n:'LIDL refund',a:4.2,to:'spend:f'},{id:'x5',d:'2026-12-20',n:'no',a:-1,to:''}];
+eq(C.addBank(d,two),4);eq([m.spend.length,m.spend[1].a,m.in[0].a,m.spend[0].a],[2,25,2500,60]);eq(C.place(d,{d:'2026-12-22',n:'Lidl 0123 Bratislava',a:-3}),'spend:f');
+const c=C.clean(d);eq(C.clean(c),c);eq(Object.keys(c.seen).length,7)}
+
+// yearly jar, wishes, no pay, new prices, free days
+{const d=C.emptyDoc('EUR',15);C.clock.now=()=>new Date(2026,11,27,12);
+d.months['2026-11']={in:[],bills:[{id:'n',n:'Netflix',a:12,f:'monthly',p:2}],spend:[],save:[{id:'g',n:'Fund',a:500,f:'monthly',p:2}]};
+d.months['2026-12']={in:[{id:'s',n:'Salary',a:2000,f:'monthly'}],bills:[{id:'c',n:'Car insurance',a:420,f:'yearly',d:28,m:12,p:1},{id:'t',n:'Tax',a:120,f:'yearly',d:1,m:3,p:1},{id:'n',n:'Netflix',a:14,f:'monthly',p:2}],spend:[{id:'f',n:'Food',a:100,l:441,f:'monthly',p:1}],save:[{id:'g',n:'Fund',a:500,f:'monthly',p:2}]};
+eq(C.jar(d).l.map(x=>[x.r.id,x.k,x.has]),[['c','2026-12',420],['t','2027-02',100]]);eq(C.jar(d).a,45);d.months['2026-12'].bills[0].paid=true;eq(C.jar(d).l.at(-1),{r:d.months['2026-12'].bills[0],k:'2027-12',has:0});
+eq(C.spare(d),1000);d.wish=[{id:'a',n:'Bike',a:900},{id:'b',n:'TV',a:600},{id:'c',n:'?',a:0}];eq(C.wishes(d).map(x=>x.n),[0,1,undefined]);
+eq(C.lasts(d),{money:1000,all:500,must:486});
+eq(C.price(d,'2026-12',d.months['2026-12'].bills[2]),{by:2,was:12,since:'2026-12'});eq(C.price(d,'2026-12',d.months['2026-12'].bills[0]),null);
+d.free={'2026-12-26':1,'2026-12-25':1,'2026-12-20':1,'2026-12-01':1};eq(C.freeDays(d,'2026-12'),{c:3,row:2})}
+
+// who owes whom
+{const m={bills:[{id:'r',a:900,f:'monthly',paid:true,by:'Anna'},{id:'x',a:50,f:'monthly',by:'Peter'}],spend:[{id:'f',a:300,f:'monthly',by:'Peter'},{id:'g',a:70,f:'monthly'}]};
+eq(C.settle(m,['Anna','Peter']).out,[{from:'Peter',to:'Anna',a:300}]);eq(C.settle(m,['Anna','Peter','Jo']).out,[{from:'Jo',to:'Anna',a:400},{from:'Peter',to:'Anna',a:100}]);eq(C.settle({bills:[],spend:[]},['Anna']).out,[]);eq(C.settle(m,[]).out,[])}
+
+// history
+{const a=C.clean(doc),b=structuredClone(a);b.months['2026-12'].bills[0].a=99;b.months['2026-12'].bills.push({id:'q',n:'Gym',a:30,f:'monthly',p:2});b.months['2026-12'].save.pop();b.months['2027-01']=C.copyMonth(b,'2027-01');
+eq(C.changes(a,b).map(x=>x.t),['amount','add','del','new']);eq(C.changes(a,a),[])}
+// unsafe new parts
+{const c=C.clean({months:{},wish:[{id:'"><',n:1,a:-1},null],free:{'<b>':1,'2026-12-01':1},seen:{a:'<x>',b:'2026-12|spend:f'},shops:{lidl:'spend:"><',tesco:'constructor:x',billa:'spend:f'}});
+eq([c.wish.length,c.wish[0].a,c.free,c.seen,c.shops],[1,0,{'2026-12-01':1},{b:'2026-12|spend:f'},{billa:'spend:f'}]);assert.match(c.wish[0].id,/^[a-z0-9]+$/)}
 console.log('core: all good');
