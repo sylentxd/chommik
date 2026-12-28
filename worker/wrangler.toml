@@ -1,4 +1,4 @@
-# Chommik accounts (index.js). They go live with: npx wrangler deploy
+# Chommik accounts (index.js). They go live with: npm run deploy
 # The site itself is on GitHub Pages. It is served from here only on your own computer (start.cmd).
 name = "chommik"
 main = "index.js"

@@ -28,7 +28,10 @@ async function device(w=1440,h=900){
     async ev(x){const r=await c('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(x+' → '+r.exceptionDetails.exception.description);return r.result.value},
     async until(x,what=x){for(let i=0;i<80;i++){if(await d.ev(`!!(${x})`))return;await zz(100)}if(PICS)await d.pic('failed');throw Error('waited too long for: '+what)},
     async click(s,o={}){const e=`(${JSON.stringify(s)}.startsWith('text=')?[...document.querySelectorAll('button,a')].find(b=>b.offsetParent&&b.textContent.trim()==${JSON.stringify(s.slice(5))}):document.querySelector(${JSON.stringify(s)}))`;await d.until(e,s);
-      const [x,y]=await d.ev(`{const e=${e};e.scrollIntoView({block:'nearest'});const b=e.getBoundingClientRect();[b.left+b.width/2,b.top+b.height/2]}`);
+      // a window that is still opening moves its buttons: click only when this one stands still
+      const at=()=>d.ev(`{const e=${e};e?.scrollIntoView({block:'nearest'});const b=e?.getBoundingClientRect();b?[b.left+b.width/2,b.top+b.height/2]:null}`);
+      let x,y;for(let i=0,last;i<40;i++){const p=await at();if(p&&last&&Math.hypot(p[0]-last[0],p[1]-last[1])<.5){[x,y]=p;break}last=p;await zz(30)}
+      if(x==null)throw Error('never stood still: '+s);
       for(const type of ['mousePressed','mouseReleased'])await c('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});await zz(o.wait??120)},
     async key(key,modifiers=0,code=key,vk){await c('Input.dispatchKeyEvent',{type:'keyDown',key,code,modifiers,windowsVirtualKeyCode:vk??{Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40}[key]??key.toUpperCase().charCodeAt(0),...(key=='Enter'?{text:'\r'}:{})});await c('Input.dispatchKeyEvent',{type:'keyUp',key,code,modifiers});await zz(120)},
     async type(s,t){const row=/^(\.row:has\(.*\)) \[data-p="(d|l)"\]$/.exec(s);if(row)await d.click(row[1]+' [data-p="n"]',{wait:40});await d.click(s,{wait:40});await d.ev('document.activeElement.select?.()');await c('Input.insertText',{text:t});await zz(40)},

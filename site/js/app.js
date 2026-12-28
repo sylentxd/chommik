@@ -99,6 +99,7 @@ addEventListener('change',e=>{
   later();
 });
 addEventListener('input',e=>{
+  if(e.target.name=='otp'&&/^\D*(\d\D*){6}$/.test(e.target.value)&&!S.wait)e.target.form.requestSubmit();
   const d=e.target.dataset,v=e.target.value;
   if(e.target.id=='sq')hits();
   if(d.su&&d.su!='cur'&&d.su!='pay'&&S.setup){S.setup[d.su]=v;keepSetup()}
@@ -242,11 +243,14 @@ const DO={
   nojoin:()=>{dropJoin();go('month')},
   to:v=>{S.form=v;S.err='';render();$('[name=name]',win).focus()},
   copycode:async()=>{try{await navigator.clipboard.writeText(S.code);toast(L('Copied.'))}catch{toast(L('Copying is blocked here. Write it down.'))}},
-  gotcode:()=>{S.code='';entered()},
+  gotcode:()=>{S.code='';if(S.codeBack){S.codeBack=false;render();loadDev();return toast(L('Two-factor is on.'))}entered()},
+  sec:v=>{S.sec=v;S.qr=S.two=null;next()},
+  copykey:async()=>{try{await navigator.clipboard.writeText(S.qr.key);toast(L('Copied.'))}catch{toast(L('Copying is blocked here. Write it down.'))}},
+  outdev:v=>act(async()=>{await sync.signout(v=='others'?{others:true}:{id:v});await loadDev();toast(v=='others'?L('Every other device is signed out.'):L('That device is signed out.'))}),
   keep:v=>{sync.choose(v);S.ask=false;entered()},
   out:async()=>{S.wait=true;S.err='';render();await sync.sync();S.wait=false;
     if(sync.behind()){S.err='Some changes are not in your account yet. Sign out when you are online, or they would be lost.';return render()}
-    await sync.out();localStorage.removeItem('chomik');forgetDays();S.doc=null;S.key='';app.innerHTML='';go('month')},
+    await sync.out();localStorage.removeItem('chomik');forgetDays();S.form='';S.doc=null;S.key='';app.innerHTML='';go('month')},
   allow:()=>allow(),
   file:v=>files[v](),
   lang:v=>{look.lang=v;keepLook();location.reload()},
@@ -281,6 +285,7 @@ dlg.addEventListener('click',e=>{if(e.target==dlg)dlg.close()});
 addEventListener('hashchange',()=>{
   if(takeJoin())return;
   if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;if(hash()!='gap')S.gap=null;
+  if(hash()=='account')loadDev();else{S.sec='';S.qr=S.two=S.dev=null;S.codeBack=false}
   if(hash()!='account'){if(hash()!='invite')S.invite=false;S.err='';S.code='';if(S.ask){S.ask=false}}
   render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();if(hash()=='wipe')$('[name=pass]',win)?.focus();const f=after;after=null;f?.();
 });
@@ -345,6 +350,10 @@ const files={
 };
 
 /* ---- account ---- */
+// the next step in the same window: what was typed must not land in the next field
+function next(){$$('form input',win).forEach(i=>i.value='');S.wait=false;S.err='';render();$('form input',win)?.focus()}
+// who is signed in where, and whether two-factor is on
+async function loadDev(){if(!sync.acc)return;try{S.dev=await sync.devices()}catch(e){S.dev={err:e.message}}if(hash()=='account'&&!S.sec&&!S.code)later()}
 async function act(f){try{await f();render()}catch(e){toast(L(e.message))}}
 const takeJoin=()=>{const m=/^#join-([0-9a-f]{32})$/.exec(location.hash);if(!m)return false;S.join=m[1];S.err='';try{sessionStorage.setItem('chomik-join',S.join)}catch{}location.replace(sync.acc?'#join':'#account');return true};
 const dropJoin=()=>{S.join='';try{sessionStorage.removeItem('chomik-join')}catch{}};
@@ -354,8 +363,14 @@ addEventListener('submit',async e=>{
   S.wait=true;S.err='';render();
   try{
     if(f=='remove'){await sync.api('remove',{secret:await sync.secret(sync.acc.name,v.pass)});sync.forget();S.wait=false;toast(L('Your account is gone. This device keeps its rows.'));return go('month')}
+    if(f=='signup'||f=='reset'||f=='pass'){if(sync.weak(v.pass,v.name||sync.acc?.name))throw Error('This password is easy to guess. Three or four words in a row work well.')}
+    if(f=='twonew'){S.qr=await sync.twoNew(v.pass);return next()}
+    if(f=='twoon'){S.code=await sync.twoOn(v.otp);S.sec='';S.qr=null;S.codeBack=true;return next()}
+    if(f=='twooff'){await sync.twoOff(v.pass,v.otp);S.sec='';next();loadDev();return toast(L('Two-factor is off.'))}
+    if(f=='pass'){await sync.change(v.old,v.pass);S.sec='';next();loadDev();return toast(L('Your password is changed. Other devices are signed out.'))}
     if(f=='wipe'){if(sync.acc)await sync.check(v.pass);S.wait=false;return DO.wipe()}
-    const r=await sync.enter(f,v);S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
+    const r=await sync.enter(f=='otp'?'login':f,f=='otp'?{...S.two,otp:v.otp}:v);if(r.need){S.two={name:v.name,pass:v.pass};return next()}
+    S.two=null;S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
   }catch(x){S.wait=false;S.err=x.message;render()}
 });
 sync.setup({get:()=>S.doc,put:(d,all)=>{setDoc(d);if(all)forgetDays();if(all)S.key=cur_();else if(!S.key)S.key=cur_();later()},changed:()=>{if(win.open)later();if(menu.matches(':popover-open'))menu.innerHTML=menuHtml(page)}});
@@ -394,6 +409,7 @@ try{S.join=sessionStorage.getItem('chomik-join')||''}catch{}
 try{S.setup=JSON.parse(sessionStorage.getItem('chomik-setup'))}catch{}
 if(S.doc&&!look.again)S.setup=null;else if(S.doc&&!S.setup)again();
 if(!takeJoin())render();
+if(hash()=='account')loadDev();
 if(hash()=='spent')$('[data-sp=a]',win)?.focus(); // opened from the phone's icon
 newDay();sync.sync();setInterval(newDay,600_000);
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});

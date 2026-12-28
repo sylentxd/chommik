@@ -154,3 +154,8 @@ td .gi{vertical-align:middle;margin-right:12px;--g:var(--bills)}
   .row .ri,.row .pm:not(span){position:relative}.row .ri:after,.row .pm:not(span):after{content:'';position:absolute;inset:-9px -7px}
 }
 .btn.del{background:#c62f2f;color:#fff}#win form+.dim{margin-top:16px}#win .lk{color:var(--acc);text-decoration:underline;padding:4px 0}
+/* ---- signing in: codes, devices ---- */
+.who>span small{display:block;color:var(--dim);font-size:13px;font-weight:400}.who>span small.acc{color:var(--in)}.who>span{min-width:0}.who button{flex:none}
+.otp{font:700 26px Lato,sans-serif!important;letter-spacing:.14em;max-width:210px}
+.qr{display:flex;gap:18px;align-items:center;margin:14px 0 18px}.qr svg{width:190px;height:190px;border-radius:12px;flex:none}.key{font:700 14px Lato,monospace;color:var(--dim);user-select:text;margin-top:10px;overflow-wrap:anywhere}
+@media(max-width:560px){.qr{flex-direction:column;align-items:flex-start}}

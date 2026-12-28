@@ -1,5 +1,5 @@
 // Keeps the budget the same as in the account. Works on S.doc through the two functions given to setup().
-import {clean,emptyDoc,merge,same} from './core.js';
+import {clean,emptyDoc,merge,plain,same} from './core.js';
 let get,put,changed=()=>{};
 export let acc=null;
 export let status=''; // '', 'busy', 'offline' or a message
@@ -10,9 +10,9 @@ const say=s=>{if(s!=status){status=s;changed()}};
 export function setup(o){({get,put,changed}=o);if(acc)acc.base=clean(acc.base)}
 
 const API=location.hostname=='chommik.sylent.eu'?'https://chommik.marttinjx.workers.dev/api/':'api/';
-export async function api(what,body={},token=acc?.token){
+export async function api(what,body={}){
   let r;
-  try{r=await fetch(API+what,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})}
+  try{r=await fetch(API+what,{method:'POST',headers:{'content-type':'application/json',...(acc?{authorization:'Bearer '+acc.token}:{})},body:JSON.stringify(body)})}
   catch{throw Object.assign(new Error('No internet right now. Try again in a moment.'),{offline:true})}
   let j;try{j=await r.json()}catch{throw Object.assign(new Error('The account server does not answer. Try again later.'),{offline:true})}
   if(!r.ok)throw Object.assign(new Error(j.error||'Something went wrong.'),{status:r.status});
@@ -32,9 +32,10 @@ const flat=c=>c.toLowerCase().replace(/[^a-z0-9]/g,'');
 const hasRows=d=>d&&Object.values(d.months).some(m=>['in','bills','spend','save'].some(g=>m[g].length));
 // kind: signup, login or reset. Answers 'ask' when this device and the account both hold a budget.
 let waiting=null;
-export async function enter(kind,{name,pass,code}){
+export async function enter(kind,{name,pass,code,otp}){
   const fresh=kind=='login'?null:newCode();
-  const r=await api(kind,{name,secret:await secret(name,pass),...(fresh?{rec:await sha(flat(fresh))}:{}),...(kind=='reset'?{code:flat(code)}:{})});
+  const r=await api(kind,{name,secret:await secret(name,pass),...(fresh?{rec:await sha(flat(fresh))}:{}),...(kind=='reset'?{code:flat(code)}:{}),...(otp?{otp}:{})});
+  if(r.need)return {need:true}; // the password is right, now the code from the app
   const theirs=r.doc&&clean(r.doc),mine=get()&&clean(get());
   waiting={r,theirs,mine};
   const ask=hasRows(theirs)&&hasRows(mine)&&!same(theirs,mine);
@@ -80,10 +81,29 @@ async function go(){
     else say(e.offline?'offline':e.message);
   }
 }
-// is this really the owner of the account? Signs in with the password once more, and right out of that again
-export async function check(pass){
-  let r;try{r=await api('login',{name:acc.name,secret:await secret(acc.name,pass)})}catch(e){throw e.status==401?new Error('The password is not right.'):e}
-  api('logout',{},r.token).catch(()=>{});
+/* ---- how you sign in ---- */
+const mine=async pass=>({secret:await secret(acc.name,pass)});
+export const check=async pass=>api('check',await mine(pass));
+export const devices=()=>api('devices');
+export const signout=what=>api('signout',what);
+export const change=async(old,pass)=>api('password',{...await mine(old),fresh:await secret(acc.name,pass)});
+export async function twoNew(pass){
+  const {secret:key}=await api('twonew',await mine(pass)),uri=`otpauth://totp/${encodeURIComponent('Chommik:'+acc.name)}?secret=${key}&issuer=Chommik`;
+  const {default:qr}=await import('./qr.js'),q=qr(0,'M');q.addData(uri);q.make();const n=q.getModuleCount();let d='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;
+  return {key,uri,n,d};
+}
+// answers with a new recovery code: whoever loses the phone needs one that is not lost too
+export async function twoOn(otp){const code=newCode();await api('twoon',{otp,rec:await sha(flat(code))});return code}
+export const twoOff=async(pass,otp)=>api('twooff',{...await mine(pass),otp});
+// the password stays here, so only this side can say that it is too easy
+const EASY='password,passwort,heslo,haslo,qwerty,qwertz,azerty,iloveyou,milujem,milujemta,kocham,chommik,chomik,admin,welcome,letmein,sunshine,princess,football,futbal,monkey,dragon,master,superman,batman,slovensko,slovakia,bratislava,praha,polska,warszawa'.split(',').sort((a,b)=>b.length-a.length);
+const RUNS=['01234567890','abcdefghijklmnopqrstuvwxyz','qwertyuiop','qwertzuiop','asdfghjkl','zxcvbnm','yxcvbnm','1qaz2wsx3edc4rfv'].flatMap(x=>[x,[...x].reverse().join('')]);
+export function weak(pass,name=''){
+  let p=plain(pass);if(new Set(p).size<5)return true;
+  for(const x of [plain(name),...EASY])if(x.length>2)p=p.replaceAll(x,'');
+  let o='';for(let i=0;i<p.length;){let n=p.length-i;while(n>3&&!RUNS.some(x=>x.includes(p.slice(i,i+n))))n--;if(n>3)i+=n;else o+=p[i++]}
+  return o.replace(/(19|20)\d\d/g,'').replace(/[^\p{L}\d]/gu,'').replace(/(.)\1+/g,'$1').length<4;
 }
 // leaves the account; the caller empties the device
 export async function out(){try{await api('logout')}catch{}acc=null;keep();status='';changed()}

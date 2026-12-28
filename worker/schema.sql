@@ -6,3 +6,7 @@ CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, user TEXT NOT NULL, unt
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user);
 CREATE TABLE IF NOT EXISTS invites(id TEXT PRIMARY KEY, budget TEXT NOT NULL, until INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tries(id TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
+-- the code from an app like Authy: active is 0 until the first code was typed; last is the newest code used, so none works twice
+CREATE TABLE IF NOT EXISTS factors(user TEXT PRIMARY KEY, secret TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0);
+-- what each signed-in device is; id is the same as in sessions
+CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, user TEXT NOT NULL, name TEXT NOT NULL, made INTEGER NOT NULL, seen INTEGER NOT NULL);

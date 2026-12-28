@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler d1 execute chommik --local --file schema.sql && wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler d1 execute chommik --remote --file schema.sql --yes && wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
