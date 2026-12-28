@@ -13,7 +13,7 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','grip','om','quick','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','grip','om','quick','payof','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
@@ -119,7 +119,7 @@ const fresh=()=>({a:'',n:'',d:C.dayBack(0)});
 function addSpent(to){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);
   if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
-  S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});r.n||=L('Something else')});S.spent=null;S.key=cur_();go('month');
+  S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});r.n||=L('Something else')});S.spent=null;S.key=cur_();if(page=='pays')S.payOf='';go(page=='pays'?'pays':'month');
   toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`,true);
 }
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;if(n.edit)return saveSpent();n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
@@ -134,6 +134,7 @@ addEventListener('keydown',e=>{if(e.key=='Enter'&&'quick'in(e.target.dataset||{}
 function saveSpent(){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
   let r;S.key=s.k;edit((m,doc)=>{r=C.respend(doc,s.k,s.from,s.edit,{to:s.to,a,d:s.d,n:s.n.trim()})});if(!r)return go('month');
+  if(s.list){S.key=C.keyOf(S.doc,s.d);S.payOf='';go('pays');return toast(L('Saved.'),true)}
   S.key=C.keyOf(S.doc,s.d);S.item={g:'spend',id:r.id};go('item');toast(L('Saved.'),true);
 }
 /* ---- a receipt: a photo on the phone, a picture on the computer ---- */
@@ -268,7 +269,11 @@ const DO={
   spfor:v=>{S.spent=fresh();S.spent.to=v;go('spent')},
   spto:v=>{if(S.spent.edit){S.spent.to=v;return render()}addSpent(v)},
   spsave:()=>saveSpent(),
-  spback:()=>go('item'),
+  spback:()=>go(S.spent?.list?'pays':'item'),
+  topay:v=>{S.payOf=v;go('pays')},
+  payof:v=>{S.payOf=S.payOf==v?'':v;render()},
+  payed:v=>{const [id,e]=v.split(':');S.item={g:'spend',id};DO.editpay(e);if(S.spent)S.spent.list=true},
+  payun:v=>{const [id,e]=v.split(':');S.item={g:'spend',id};DO.unspend(e)},
   editpay:v=>{const {id}=S.item,e=rowOf('spend',id)?.log?.find(e=>e.id==v);if(!e)return;S.spent={a:num(Math.abs(e.a)),n:e.n||'',d:e.d,edit:v,from:id,to:id,k:S.key};go('spent')},
   scan:()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>scan(i.files[0]);i.click()},
   unspend:v=>{const {id}=S.item;edit(m=>C.unspend(m.spend.find(r=>r.id==id),v));render();toast(L('Removed.'),true)},
@@ -293,6 +298,7 @@ addEventListener('beforeprint',()=>{$('#paper').innerHTML=paper()});
 dlg.addEventListener('click',e=>{if(e.target==dlg)dlg.close()});
 addEventListener('hashchange',()=>{
   if(takeJoin())return;
+  if(PAGES[hash()||'month']&&hash()!='pays')S.payOf='';
   if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;if(hash()!='gap')S.gap=null;
   if(hash()=='account')loadDev();else{S.sec='';S.qr=S.two=S.dev=null;S.codeBack=false}
   if(hash()!='account'){if(hash()!='invite')S.invite=false;S.err='';S.code='';if(S.ask){S.ask=false}}

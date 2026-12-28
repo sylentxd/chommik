@@ -50,7 +50,7 @@ try{
   const pages=async()=>{const A=globalThis.A=await device();await A.load();
   await A.pic('01-start');
   await A.click('text=Start');await A.click('[data-suskip]');ok('start: the usual rows are ready',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].map(x=>x.value).join()`),'Salary,Rent,Food,Transport,Fun');ok('start: nothing is late',await A.ev('!document.querySelector("aside").textContent.includes("Late")'));await A.pic('01b-first');
-  ok('simple: only the month and the goals',await A.ev(`[...document.querySelectorAll('nav a')].map(x=>x.hash).join()+document.querySelectorAll('[data-view],.fre,.bs,button.pm').length`),'#month,#goals0');await A.click('nav .more');await A.click('#menu [data-simple]');ok('simple: everything is one tap away',await A.ev(`document.querySelectorAll('nav a').length+','+!!document.querySelector('.fre')+document.querySelectorAll('.vs button').length`),'6,true4');
+  ok('simple: only the month, the payments and the goals',await A.ev(`[...document.querySelectorAll('nav a')].map(x=>x.hash).join()+document.querySelectorAll('[data-view],.fre,.bs,button.pm').length`),'#month,#pays,#goals0');await A.click('nav .more');await A.click('#menu [data-simple]');ok('simple: everything is one tap away',await A.ev(`document.querySelectorAll('nav a').length+','+!!document.querySelector('.fre')+document.querySelectorAll('.vs button').length`),'7,true4');
   await A.go('settings');ok('start: euro',(await A.doc()).set.cur,'EUR');await A.set('[data-set=pay]','15');await A.go('month');
   await A.set(R('in','Salary','a'),'2400');await A.set(R('in','Salary','d'),'15');await A.set(R('bills','Rent','a'),'780');await A.set(R('bills','Rent','d'),'1');
   ok('first month',await A.text('.wa strong'),'€1,620.00');ok('per day',await A.text('.wa p'),'€85.26 a day until payday');
@@ -174,7 +174,9 @@ try{
   // a new month arrives while the app is open
   await A.go('month');await A.ev(`window.shiftDays=20;dispatchEvent(new Event('focus'))`);await zz(300);ok('payday: a new month',await A.text('h1'),'January');ok('bills start unticked',await A.ev(`[...document.querySelectorAll('.row [data-p=paid]')].some(x=>x.checked)`),false);
   // light, unsafe names
-  await A.load();await A.ev(`{const d=JSON.parse(localStorage.chomik);d.months['2026-12'].in[0].n='<img src=x onerror=window.bad=1>"\\'';d.months['2026-12'].bills[0].id='"><b>';localStorage.chomik=JSON.stringify(d)}`);await A.load();for(const p of ['month','year','goals','ahead','whatif','subs','recap'])await A.go(p);ok('names can’t run code',await A.ev('window.bad??null'),null);
+  await A.load();await A.ev(`{const d=JSON.parse(localStorage.chomik);d.months['2026-12'].in[0].n='<img src=x onerror=window.bad=1>"\\'';d.months['2026-12'].bills[0].id='"><b>';localStorage.chomik=JSON.stringify(d)}`);await A.load();for(const p of ['month','pays','year','goals','ahead','whatif','subs','recap'])await A.go(p);ok('names can’t run code',await A.ev('window.bad??null'),null);
+  await A.go('pays');{const f=()=>A.ev(`[...document.querySelectorAll('.pgr')].find(g=>/Food/.test(g.querySelector('h2').textContent))?.querySelectorAll('[data-payed]').length??0`),was=await f();await A.set('[data-quick]','lidl 25');await A.click('[data-qadd]');await zz(300);ok('payments: lidl is under Food',[await f()-was,await A.ev('location.hash')],[1,'#pays']);await A.pic('17-payments');await A.click('#toast button');ok('payments: Undo',await f(),was)}
+  ok('payments: paid bills have their own card',await A.ev(`document.querySelectorAll('.pgr.pb .pl button').length==JSON.parse(localStorage.chomik).months['2026-12'].bills.filter(r=>r.paid&&r.a).length`));await A.go('month');await A.click('.row:has([data-g="spend"][value="Food"]) .ri');ok('the icon of a row opens its payments',await A.ev(`location.hash+document.querySelectorAll('.pgr').length`),'#pays1');
   await A.go('month');await A.click('nav .more');await A.pic('18-menu');await A.click('[data-theme-sw]');await A.pic('19-light');await A.go('ahead');await A.pic('19b-light-ahead');
   };
 
@@ -236,7 +238,7 @@ try{
   await B.c('Page.reload');await zz(1500);ok('offline: the app still opens',await B.ev(`!!document.querySelector('.wa')`));
   await B.c('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   await zz(300);await both();await zz(2000);await both();await zz(1500);ok('back online: it arrives',/Fun70/.test(await pick(A)));
-  for(const p of ['year','goals','ahead','whatif','subs']){await B.go(p);await B.pic('22-phone-'+p)}
+  for(const p of ['pays','year','goals','ahead','whatif','subs']){await B.go(p);await B.pic('22-phone-'+p)}
 
   // sharing
   const C=await device();await C.load();await C.click('text=Start');await C.click('[data-suskip]');await C.pic('15-empty');await C.click('[data-add=in]');await C.c('Input.insertText',{text:'Annas pay'});await C.ev('document.activeElement.blur()');

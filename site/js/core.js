@@ -224,7 +224,7 @@ export function payoff(owe,rate,pay){
 export const mustPay=(doc,k)=>{const m=monthAt(doc,k);return cents(sum(m,'bills',r=>r.p==1)+m.spend.filter(r=>r.p==1).reduce((t,r)=>t+usual(doc,k,r),0)+sum(m,'save',r=>isLoan(doc,r)))};
 
 /* ---- the next twelve months: real money, so a yearly bill counts in the month it is due ---- */
-function cash(doc,k,r){return r.f=='yearly'?(r.m?(due(doc,k,{...r,d:r.d||doc.set.pay})!=null?r.a:0):per(r)):per(r)}
+export function cash(doc,k,r){return r.f=='yearly'?(r.m?(due(doc,k,{...r,d:r.d||doc.set.pay})!=null?r.a:0):per(r)):per(r)}
 export function ahead(doc,n=12){
   const cur=curKey(doc),out=[];let b=inAccount(doc)||0;
   for(let i=0;i<n;i++){
