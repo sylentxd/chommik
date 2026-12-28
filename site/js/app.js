@@ -9,7 +9,21 @@ import {wrap} from './anim.js';
 
 const app=$('#app'),win=$('#win'),dlg=$('#find'),menu=$('#menu');
 let page='month',lastWin='',down=false,wait=false;
-const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location.hash=p};
+const hash=()=>location.hash.slice(1),go=p=>{
+  if(hash()==p)return render();
+  // closing a window goes back in the browser's history, so the phone's own back button never opens it again
+  const n=p==cur?.prev?1:p==page&&cur?.w||0;
+  if(!n){location.hash=p;return}
+  if(!leaving){leaving=quiet=true;history.go(-n)}
+};
+// where we are: w is how many windows deep (null when the app was opened in one), prev is the place before
+let cur=history.state?.h?history.state:null,leaving=false,quiet=false;S.cur=cur;
+function arrive(){
+  const h=hash()||'month',st=history.state;
+  if(st?.h){cur=st;if(!quiet){if(st.item)S.item=st.item;if(h=='pays')S.payOf=st.pay||''}}
+  else{cur={h,w:!WINS[h]?0:cur?.w==null?null:cur.w+1,prev:cur?.h,item:S.item,pay:S.payOf,from:!!S.from};history.replaceState(cur,'')}
+  S.cur=cur;S.from=leaving=quiet=false;
+}
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
@@ -200,6 +214,9 @@ const DO={
   newgoal:v=>{S.key=cur_();const id=add('save',mon().save.length,v=='rain'?{n:L('Rainy day fund'),p:2}:v=='loan'?{p:1}:{},v);after=()=>focusRow('save',id,v=='rain'?'a':'n');go('month')},
   gedit:v=>{S.ge=S.ge==v?'':v;render();if(S.ge)$(`.gc [data-goal="${CSS.escape(v)}"]`)?.focus()},
   wreset:()=>{S.what={off:{},a:{},more:0};render()},
+  prev:()=>{const p=cur?.prev;if(leaving)return;if(p&&(cur.w||PAGES[p])){leaving=true;history.back()}else go(cur?.w===0?'month':page)},
+  now:()=>{S.key=cur_();render()},
+  lim:v=>{focusRow('spend',v,'n');openRow();focusRow('spend',v,'l')},
   shut:()=>{S.bank=null;go(page)},
   fold:v=>{(look.fold??={})[v]=!shut(v);keepLook();render()},
   roomy:v=>{look.roomy=!!v;keepLook();render()},
@@ -272,7 +289,7 @@ const DO={
   spto:v=>{if(S.spent.edit){S.spent.to=v;return render()}addSpent(v)},
   spsave:()=>saveSpent(),
   spback:()=>go(S.spent?.list?'pays':'item'),
-  topay:v=>{S.payOf=v;go('pays')},
+  topay:v=>{S.payOf=v;S.from=true;go('pays')},
   payof:v=>{S.payOf=S.payOf==v?'':v;render()},
   payed:v=>{const [id,e]=v.split(':');S.item={g:'spend',id};DO.editpay(e);if(S.spent)S.spent.list=true},
   payun:v=>{const [id,e]=v.split(':');S.item={g:'spend',id};DO.unspend(e)},
@@ -304,7 +321,7 @@ addEventListener('hashchange',()=>{
   if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;if(hash()!='gap')S.gap=null;
   if(hash()=='account')loadDev();else{S.sec='';S.qr=S.two=S.dev=null;S.codeBack=false}
   if(hash()!='account'){if(hash()!='invite')S.invite=false;S.err='';S.code='';if(S.ask){S.ask=false}}
-  render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();if(hash()=='wipe')$('[name=pass]',win)?.focus();const f=after;after=null;f?.();
+  arrive();render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();if(hash()=='wipe')$('[name=pass]',win)?.focus();const f=after;after=null;f?.();
 });
 
 /* ---- drag a row or a wish to another place ---- */
@@ -563,7 +580,7 @@ async function remind(){
 try{S.join=sessionStorage.getItem('chomik-join')||''}catch{}
 try{S.setup=JSON.parse(sessionStorage.getItem('chomik-setup'))}catch{}
 if(S.doc&&!look.again)S.setup=null;else if(S.doc&&!S.setup)again();
-if(!takeJoin())render();
+if(!takeJoin()){arrive();render()}
 if(hash()=='account')loadDev();
 if(hash()=='spent')$('[data-sp=a]',win)?.focus(); // opened from the phone's icon
 newDay();sync.sync();setInterval(newDay,600_000);

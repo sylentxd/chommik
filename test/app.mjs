@@ -162,6 +162,12 @@ try{
   // ready-made names follow the language, typed ones stay
   await A.ev(`localStorage['chomik-look']=JSON.stringify({...JSON.parse(localStorage['chomik-look']||'{}'),lang:'sk'})`);await A.load();ok('names follow the language',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].some(x=>x.value=='Jedlo')`));await A.ev(`localStorage['chomik-look']=JSON.stringify({...JSON.parse(localStorage['chomik-look']),lang:'en'})`);await A.load();
 
+  // ways back: the arrow goes one step, the cross closes everything, and a closed window stays closed
+  {const at=()=>A.ev("location.hash.slice(1)+(document.querySelector('#win[open]')?' open':'')");await A.go('month');const n=await at();
+  await A.ev("document.querySelector('.row [data-item^=bills]').click()");await zz(200);await A.click('#win [data-icon]');await zz(200);ok('back: two windows deep',await at(),'icons open');
+  await A.click('#win [data-prev]');await zz(200);ok('back: one step',await at(),'item open');await A.click('#win [data-shut]');await zz(200);ok('back: closed',await at(),n);
+  await A.ev("document.querySelector('.row [data-topay]').click()");await zz(200);await A.click('.bkl');await zz(200);ok('back: from the payments to the month',await at(),n)}
+
   // recap
   await A.go('month');const keep=await A.ev(`localStorage.chomik`),wa=async bal=>{await A.ev(`{const d=JSON.parse(localStorage.chomik);d.set.bal=${bal};localStorage.chomik=JSON.stringify(d)}`);await A.load();return A.text('.wa,.top.neg')};
   {await A.ev(`{const d=JSON.parse(localStorage.chomik),m=d.months['2026-12'];m.in=[{id:'s',n:'Salary',a:1000,f:'monthly',d:d.set.pay}];m.bills=[];m.spend=[];m.save=[];localStorage.chomik=JSON.stringify(d)}`);

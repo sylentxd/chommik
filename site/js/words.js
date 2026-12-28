@@ -500,6 +500,8 @@ export const WORDS={
 'Send them this link. Whoever opens it sees and changes the same budget as you.':['Pošli tento odkaz tomu, s kým chceš mať spoločný rozpočet. Uvidí a bude meniť to isté čo ty.','Pošli tenhle odkaz tomu, s kým chceš mít společný rozpočet. Uvidí a bude měnit to samé co ty.','Wyślij ten link osobie, z którą chcesz mieć wspólny budżet. Zobaczy i będzie zmieniać to samo co ty.'],
 'You can do this later too, in Settings.':['Pokojne to nechaj na neskôr, nájdeš to v Nastaveniach.','Klidně to nech na později, najdeš to v Nastavení.','Możesz to zrobić później, znajdziesz to w Ustawieniach.'],
 'Skip':['Preskočiť','Přeskočit','Pomiń'],
+'Back to {0}':['Späť na {0}','Zpět na {0}','Wróć do: {0}'],
+'Set a limit':['Nastaviť limit','Nastavit limit','Ustaw limit'],
 'Back':['Späť','Zpět','Wstecz'],
 'Next':['Ďalej','Dál','Dalej'],
 'Show my budget':['Ukázať môj rozpočet','Ukázat můj rozpočet','Pokaż mój budżet'],

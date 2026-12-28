@@ -12,9 +12,10 @@ if(lang!='en')document.querySelector('link[rel=manifest]')?.setAttribute('href',
 const at=['sk','cs','pl'].indexOf(lang),rule=new Intl.PluralRules(lang);
 // {0|payment|payments}: the form that fits the number. Slovak, Czech and Polish have one, 2 to 4, 5 and more, and parts like 2.5
 const form=(n,f)=>{n=parseFloat(String(n).replace(',','.'));const r=rule.select(n);return lang=='en'?f[r=='one'?0:1]:r=='one'?f[0]:r=='few'?f[1]:n%1?f[3]??f[1]:f[2]};
+const touch=matchMedia('(hover:none)').matches;
 export function L(s,...v){
   const k=s.raw?s.reduce((a,x,i)=>a+`{${i-1}}`+x):s;
-  return ((at>=0&&WORDS[k]?.[at])||k).replace(/\{(\d)(?:\|([^}]*))?\}/g,(_,i,f)=>f?form(v[i],f.split('|')):v[i]);
+  return ((at>=0&&WORDS[k]?.[at])||(touch?k.replace(/\bClick\b/g,'Tap').replace(/\bclick\b/g,'tap'):k)).replace(/\{(\d)(?:\|([^}]*))?\}/g,(_,i,f)=>f?form(v[i],f.split('|')):v[i]);
 }
 // Chommik's own row names (Salary, Food…) follow the language; a name somebody typed (own) stays as it is
 const READY={};for(const k of ['Salary','Rent','Electricity','Internet','Phone','Insurance','Subscriptions','Food','Transport','Fun','Clothes','Health','Kids','Pets','Savings','Rainy day fund','Something else','Extra money','Not sure'])for(const n of [k,...(WORDS[k]||[])])READY[n]??=k;
