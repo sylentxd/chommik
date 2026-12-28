@@ -80,7 +80,7 @@ td .gi{vertical-align:middle;margin-right:12px;--g:var(--bills)}
 .g-in{--g:var(--in)}.g-bills{--g:var(--bills)}.g-spend{--g:var(--spend)}.g-save{--g:var(--save)}
 .col1{display:grid;gap:16px;align-content:start}
 /* ---- month on a computer: what you have on top, the lists under it ---- */
-.vb{display:none}.wb{display:flex;flex-direction:column;gap:14px}
+.wb{display:flex;flex-direction:column;gap:14px}
 .wl.cheer .pw{display:none}.wl.cheer .hh{transform:translateY(-6px)}.hm{overflow:visible}.conf>*{animation:conf 2.4s ease-in-out infinite alternate}.conf>:nth-child(2n){animation-delay:-1.2s}@keyframes conf{to{transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){.conf>*{animation:none}}.asleep .conf,.hide .conf,.hide .arms{display:none}
 @media(min-width:801px){
@@ -101,13 +101,13 @@ td .gi{vertical-align:middle;margin-right:12px;--g:var(--bills)}
   .wb{display:contents}
   .pg.cg{margin:0;padding:0 12px 20px;gap:12px}.cg>*,.pg.cg>[class*=w]{grid-column:1/-1}.pg.cg>.st{grid-column:span 6;padding:16px}.pg.cg>.st:only-of-type,.pg.cg>.st.w6,.pg.cg>.st.now{grid-column:1/-1}.pg.cg section{padding:18px 16px}
   .hero strong{font-size:44px}.st strong{font-size:25px}.ch1 .colz{height:200px}.cg .plot{grid-template-rows:230px 24px}.pg.cg.wif{grid-template-columns:minmax(0,1fr)}.cg .jr{grid-template-columns:minmax(0,1fr) auto}
-  .v-list>header,.v-prio>header,.v-cal>header,.v-map>header{gap:8px}.pane:has(.vb)>header>.vs,.pane:has(.vb)>header>.eye{display:none}.pane:has(.vb)>header>.find{margin-left:auto}.pane:has(.vb) h1{font-size:21px}.pane>header{height:58px}.gh,.prio .gh{top:58px}
-  .vb{display:flex}.vb .ic{width:22px;height:22px}main:has(.pg) aside .top.hero{top:58px;background:#0077B6;border-radius:18px!important;margin:0 12px 12px!important;padding:12px 16px}main:has(.pg) aside .top.hero.neg{background:color-mix(in srgb,var(--bad) 18%,var(--card))}
+  .v-list>header,.v-prio>header,.v-cal>header,.v-map>header{gap:8px}.pane:has(>header>.when)>header>.find{margin-left:auto}.pane:has(>header>.when) h1{font-size:21px}.pane>header{height:58px}.gh,.prio .gh{top:58px}
+  main:has(.pg) aside .top.hero{top:58px;background:#0077B6;border-radius:18px!important;margin:0 12px 12px!important;padding:12px 16px}main:has(.pg) aside .top.hero.neg{background:color-mix(in srgb,var(--bad) 18%,var(--card))}
 }
-#vm{inset:54px 8px auto auto;margin:0;width:230px;padding:6px;border:0;border-radius:18px;background:var(--card);color:var(--text);box-shadow:0 8px 30px #0006}#vm button{display:flex;width:100%;gap:12px;align-items:center;padding:12px;border-radius:12px;font-size:15px}#vm .on{background:var(--hover);font-weight:700}#vm .on .ic{color:var(--acc)}#vm button+[data-hide]{margin-top:6px}
+
 .cg>section:has(>.colz),.cg>section:has(>.plot){display:flex;flex-direction:column}.ch1 .colz{flex:1;min-height:380px}.cg .plot{flex:1;grid-template-rows:minmax(380px,1fr) 24px}.col1+section{align-self:start}.wif>section:last-child{grid-column:1/-1!important}.newg .b{border:1px solid var(--line);padding:9px 14px}
 @media(min-width:801px){nav a[href="#subs"]{font-size:11px;letter-spacing:-.02em}}
-@media(max-width:800px){.ch1 .colz{min-height:200px;flex:none}.cg .plot{flex:none;grid-template-rows:230px 24px}.pg.cg>.st:has(+.now){grid-column:1/-1}.pane>header{padding:0 14px}.pane:has(.vb)>header{padding:0 8px}.cg th,.cg td{padding-left:5px;font-size:12.5px}.cg td:first-child,.cg th:first-child{padding-left:0}.cg td .gi{margin-right:8px}.pane>header>h1{flex:none}}
+@media(max-width:800px){.ch1 .colz{min-height:200px;flex:none}.cg .plot{flex:none;grid-template-rows:230px 24px}.pg.cg>.st:has(+.now){grid-column:1/-1}.pane>header{padding:0 14px}.pane:has(>header>.when)>header{padding:0 8px}.cg th,.cg td{padding-left:5px;font-size:12.5px}.cg td:first-child,.cg th:first-child{padding-left:0}.cg td .gi{margin-right:8px}.pane>header>h1{flex:none}}
 .gn{flex-wrap:wrap}.top.neg{position:relative}.sad{position:absolute;right:18px;bottom:0;width:104px}
 @media(max-width:800px){.v-prio+aside>.acct,.v-prio+aside>.cm,.v-map+aside>.acct,.v-map+aside>.cm{order:4}}
 /* ---- type my balance ---- */
@@ -126,3 +126,30 @@ td .gi{vertical-align:middle;margin-right:12px;--g:var(--bills)}
 /* choices with words keep their words on a phone */
 .vs.fit .b span{display:inline}@media(max-width:800px){#win .vs.fit{flex-wrap:wrap}#win .vs.fit .b{padding:6px 10px}}
 .tot{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:4px 12px 8px;padding:12px 14px;border-radius:14px;background:var(--field)}.tot b{font-size:20px}.tot .dim{margin-left:auto}
+/* ---- receipts, the way to payday, one menu ---- */
+.sbs{display:flex;gap:10px}.sbs .sbtn{flex:1}.scanb{display:grid;place-items:center;padding:0 16px;border-radius:12px;flex:none}.scanb .ic{width:22px;height:22px}
+.scan{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--field);border:1.5px dashed color-mix(in srgb,var(--dim) 45%,transparent);border-radius:14px;padding:12px 16px;margin-bottom:12px}.scan>.ic{width:24px;height:24px;color:var(--acc);flex:none}.scan small{display:block;color:var(--dim);font-size:13px}.scan>span{flex:1;min-width:0}button.scan:hover{border-color:var(--acc)}.scan img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}
+.scan .track{display:block;max-width:none;margin-top:9px;height:6px}.scan .track i{transition:width .3s;background:var(--acc)}.scan.ok{border:1.5px solid var(--in)}.scan.maybe,.scan.no{border:1.5px solid var(--near)}
+[data-theme=dark]{--near:#ffd84d}[data-theme=light]{--near:#a87900}
+.two .near .track i{background:var(--near)}.de.near{color:var(--near)}.auto .ic{width:14px;height:14px;vertical-align:-2px;color:var(--g,var(--acc))}
+.dayb{position:relative;overflow:hidden;cursor:pointer}.sp1 .dayb{padding:8px 13px}.dayb.on .ic{color:inherit}.dayb .ic{width:17px;height:17px}.dayb input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.dayb:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.cm .tl .up{display:flex}.tl .mr{margin:0;padding:4px 0 4px 29px;font-size:13px}.tl{position:relative;display:flex;flex-direction:column}.tl:before{content:'';position:absolute;left:8.500px;top:20px;bottom:20px;width:2px;background:var(--line)}.tl.one1{margin-top:14px}.tl.one1:before{display:none}.tl .up{position:relative}.tl .up .tick{background-color:var(--card)}.up .n small{color:var(--dim);font-size:13px;font-weight:400}.payd i{width:19px;height:19px;display:grid;place-items:center;background:var(--card);flex:none}.payd .ic{width:19px;height:19px;color:var(--in)}.payd .n{font-weight:700}
+.lg>div{grid-template-columns:62px minmax(0,1fr) auto 26px 26px}.lg button[data-editpay]:hover{color:var(--acc)}
+.mv4{gap:4px;margin-bottom:6px;padding:4px;border-radius:14px;background:var(--field)}#menu .mv4 button{flex:1;flex-direction:column;gap:5px;padding:8px 2px;font-size:12px;border-radius:11px}#menu .mv4 .on{background:var(--track);font-weight:700}#menu .mv4 .on .ic{color:var(--acc)}
+@media(min-width:801px){.v-list+aside>.cm{display:flex;flex-direction:column}.v-list+aside>.cm>.tl:not(.one1){flex:1;justify-content:space-between;max-height:290px}}
+@media(max-width:800px){.pane>header>.vs{display:none!important}.sbs{order:2;margin:0 12px 14px}.sbs .sbtn{margin:0}.lg>div{grid-template-columns:46px minmax(0,1fr) auto 24px 24px}#menu{width:270px}}
+
+.wa .wcap{margin-top:3px;font-size:13px;color:#fff}.top.neg:has(.sad) p{max-width:calc(100% - 96px)}
+@media(min-width:801px){.two section:has(>.gh [data-fold=spend]) .row{grid-template-columns:22px 20px minmax(70px,1fr) 84px 22px minmax(0,166px)}.two .near .track{min-width:24px}}
+
+/* ---- small things from the big review ---- */
+#win header{margin-bottom:4px}
+.payd .n b,.payd .n small{white-space:nowrap}.payd .n small{display:inline-block}
+.mc h2{overflow:hidden;text-overflow:ellipsis}
+.nosub .ic{display:none}.wi label{cursor:pointer}
+@media(max-width:800px){
+  .nosub span{display:none}.nosub .ic{display:block}.nosub{min-width:40px;min-height:40px}.pane td:has(.gi){white-space:nowrap}
+  .pane>header .seg .b{min-width:40px;min-height:40px;display:grid;place-items:center}
+  #win .seg .b{min-height:40px}.note a{padding:10px 0;margin:-10px 0}.wi label{display:block;padding:10px 0}
+  .row .ri,.row .pm:not(span){position:relative}.row .ri:after,.row .pm:not(span):after{content:'';position:absolute;inset:-9px -7px}
+}

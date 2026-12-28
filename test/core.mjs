@@ -126,4 +126,39 @@ eq(C.names(d,'st').map(x=>x.n+x.id),['steamfun','Štúdiofood','Lidl storefood']
 C.spent(d,{to:'food',a:4,d:'2027-01-04',n:'Steam'});eq(C.known(d,'steam').id,'food');
 eq(C.total([{d:'2026-12-03',a:20},{d:'2027-01-02',a:5},{d:'2027-01-04',a:4.1}]),{a:9.1,n:2,all:29.1,c:3});eq(C.daysSince('2026-12-29'),7);C.clock.now=ck}
 
+// bills that pay themselves, changed payments, spending too fast
+{const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,20,12);
+const d=C.clean({set:{cur:'EUR',pay:1,bal:{a:1000,at:'2026-12-10',o:90}},months:{'2026-12':{in:[],bills:[{id:'a',n:'A',a:10,d:5,auto:true},{id:'b',n:'B',a:20,d:15,auto:true},{id:'c',n:'C',a:30,d:25,auto:true},{id:'e',n:'E',a:5,d:5}],spend:[{id:'f',n:'Food',a:60,l:80},{id:'g',n:'Fun',a:30,l:100}],save:[]}}}),m=d.months['2026-12'];
+eq(C.autoPay(d).map(r=>r.id),['a','b']);eq(m.bills.map(r=>!!r.paid),[true,true,false,false]);eq(C.inAccount(d),980); // A was paid before the balance was typed
+eq(C.autoPay(d),[]);m.bills[1].paid=false;m.bills[1].held=true;eq(C.autoPay(d),[]);eq(C.clean(d).months['2026-12'].bills[1].held,true);const nx=C.copyMonth(d,'2027-01').bills[1];eq([nx.auto,nx.held,nx.paid],[true,undefined,undefined]);
+eq([C.fast(d,'2026-12',m.spend[0]),C.fast(d,'2026-12',m.spend[1]),C.fast(d,'2026-11',m.spend[0])],[true,false,false]);
+C.spent(d,{to:'g',a:7,d:'2026-12-18',n:'Steam'});const id=m.spend[1].log[0].id;C.respend(d,'2026-12','g',id,{to:'f',a:9,d:'2026-12-19',n:'Lidl'});eq([m.spend[1].a,m.spend[1].log,m.spend[0].a,m.spend[0].log],[30,undefined,69,[{id,d:'2026-12-19',a:9,n:'Lidl'}]]);C.clock.now=ck}
+// receipts: from the text to the payment
+{const {parse}=await import('../site/js/receipt.js'),T='2026-12-28',f=(t,...w)=>{const x=parse(t,T);eq([x.a,x.sure,x.n,x.d],w,t)};
+f('LIDL SLOVENSKO\nRožok 10 x 0,09 0,90 A\nMEDZISÚČET 10,03\nZĽAVA -1,00\nSPOLU EUR 9,03\nPlatobná karta 9,03\nDPH 1,44\n22.12.2026 17:42',9.03,true,'Lidl','2026-12-22');
+f('TESCO STORES SR, a.s.\nPivo 6 x 0,89 5,34\nCELKOM K ÚHRADE EUR 49,67\nHotovosť EUR 50,00\nVydané EUR 0,33\n19-12-2026',49.67,false,'Tesco','2026-12-19');
+f('Kavárna U Kocoura\nIČ: 12345678\nCelkem: 1 245 Kč\n21.12.2026',1245,false,'Kavárna U Kocoura','2026-12-21');
+f('BIEDRONKA\nSUMA PTU 0,76\n5UMA PLN 15,97\nKarta płatnicza 15,97\n2026-12-23',15.97,true,'Biedronka','2026-12-23');
+f('PIZZA PAZZA s.r.o.\nHlavná 45, 040 01 Košice\nSUMA 15 50\n31.12.2026',15.5,false,'Pizza Pazza','');f('',0,false,'','')}
+
+{const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,28,12);
+const mk=(bills=[],inn=[])=>{const d=C.clean({set:{cur:'EUR',pay:10},months:{'2026-12':{in:[{id:'s',n:'Salary',a:1000,d:10,f:'monthly'},...inn],bills,spend:[{id:'f',n:'Food',a:0}],save:[]}}});return d},k='2026-12';
+let d=mk();eq(C.canSpend(d,k),1000);C.setBal(d,400);eq(C.canSpend(d,k),400);
+C.spent(d,{to:'f',a:50,d:'2026-12-28'});eq(C.canSpend(d,k),350);
+d=mk([{id:'e',n:'E',a:64,d:30,f:'monthly'}]);C.setBal(d,400);eq(C.canSpend(d,k),336);C.setBal(d,5000);eq(C.canSpend(d,k),936);C.setBal(d,50);eq(C.canSpend(d,k),-14);
+d=mk([],[{id:'w',n:'Side',a:200,d:5,f:'monthly'}]);C.setBal(d,400);eq(C.canSpend(d,k),600);C.clock.now=ck}
+{const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,28,12);const k='2026-12',mk=(x,months={})=>C.clean({set:{cur:'EUR',pay:10},months:{...months,[k]:{in:[{id:'s',n:'Salary',a:1000,d:10,f:'monthly'}],bills:[],spend:[{id:'f',n:'Food',a:0}],save:[],...x}}});
+// a bill without a day is still to pay
+let d=mk({bills:[{id:'r',n:'Rent',a:300,f:'monthly'}]});C.setBal(d,400);eq([C.canSpend(d,k),C.unpaid(d,k,d.months[k])],[100,300]);
+// ticked or typed on the first day: the balance has it already
+let was=C.inAccount(d);d.months[k].bills[0].paid=true;C.already(d,was);eq([C.inAccount(d),C.canSpend(d,k)],[400,400]);
+was=C.inAccount(d);d.months[k].spend[0].a=200;C.already(d,was);eq([C.inAccount(d),C.canSpend(d,k)],[400,400]);
+C.spent(d,{to:'f',a:50,d:'2026-12-28'});eq(C.canSpend(d,k),350);
+// later it goes out of the account
+C.clock.now=()=>new Date(2026,11,29,12);was=C.inAccount(d);d.months[k].spend[0].a+=10;C.already(d,was);eq(C.inAccount(d),340);
+// weekly pay comes every seven days, pay without a day comes on payday
+C.clock.now=()=>new Date(2026,11,28,12);d=mk({in:[{id:'w',n:'Pay',a:250,f:'weekly'}]});C.setBal(d,100);eq(C.canSpend(d,k),350);C.clock.now=()=>new Date(2027,0,5,12);eq([C.inAccount(d),C.canSpend(d,k)],[350,350]);
+C.clock.now=()=>new Date(2026,11,28,12);d=mk({in:[{id:'n',n:'Pay',a:900,f:'monthly'}]});C.setBal(d,100);eq(C.inAccount(d),100);C.clock.now=()=>new Date(2027,0,12,12);d.months['2027-01']=C.copyMonth(d,'2027-01');eq([C.inAccount(d),C.canSpend(d,'2027-01')],[1000,900]);
+C.clock.now=ck;
+const {parse}=await import('../site/js/receipt.js'),cur=x=>parse(x,'2026-12-28').cur;eq([cur('CELKEM 376,00 Kč'),cur('SPOLU EUR 9,03'),cur('SUMA PLN 15,97'),cur('Total CHF 54.50\n1x CHF 5.00\n1x CHF 6\nEntspricht in Euro 36.33 EUR'),cur('SUMA 15,50'),cur('ZĽAVA 1,00\nSPOLU 5,00')],['CZK','EUR','PLN','CHF','','']);}
 console.log('core: all good');

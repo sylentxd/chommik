@@ -16,7 +16,7 @@ function roll(el,from){const to=el.textContent,n=s=>parse(s.replace('−',''))*(
  const step=t=>{if(!el.isConnected)return;const k=Math.min(1,(t-t0)/420),z=1-(1-k)**3;el.textContent=k<1?f(a+(b-a)*z):to;if(k<1)requestAnimationFrame(step)};el.textContent=f(a);requestAnimationFrame(step);setTimeout(()=>{if(el.isConnected)el.textContent=to},460)}
 
 export const wrap=draw=>()=>{const render=wrap;const had=!!$('.pane'),nums=$$(NUMS).map(e=>e.textContent),bars=$$(BARS).map(e=>box(e).width),old=new Map(items().map(e=>[idOf(e),box(e)])),ends=$('.ends')&&box($('.ends'));
- const ups=$$('aside .up').map(e=>({k:e.querySelector('.tick').dataset.id,b:box(e),e})),was=last,slide=had&&!!was.mo&&S.key!=was.mo&&!!$('.pane [data-mo]')&&/^(#month)?$/.test(was.p)&&/^(#month)?$/.test(location.hash)&&!still.matches;
+ const ups=$$('aside label.up').map(e=>({k:e.querySelector('.tick').dataset.id,b:box(e),e})),was=last,slide=had&&!!was.mo&&S.key!=was.mo&&!!$('.pane [data-mo]')&&/^(#month)?$/.test(was.p)&&/^(#month)?$/.test(location.hash)&&!still.matches;
  const out=slide?$$('.pane>:not(header):not(.note)').map(e=>ghost(e)):[],leaving=S.key==was.mo?ups.filter(u=>was.paid[u.k]===false&&mon().bills.find(r=>r.id==u.k)?.paid).map(u=>ghost(u.e,u.b)):[];
  const eyes=$('.ey')?.style.transform||'';draw();const now=snap();last=now;if(now.p!=was.p)document.body.classList.remove('flow');if(!had||!$('.pane')){out.concat(leaving).forEach(c=>c.remove());return}
  if($('.ey')){$('.ey').style.transform=eyes;look()}
@@ -35,7 +35,7 @@ export const wrap=draw=>()=>{const render=wrap;const had=!!$('.pane'),nums=$$(NU
  // a bill gets paid
  if(now.mo==was.mo){Object.entries(now.paid).forEach(([i,p])=>{if(p&&was.paid[i]===false)$$(`.row .tick[data-p="paid"][data-id="${i}"]`).forEach(t=>{t.classList.add('just');setTimeout(()=>t.classList.remove('just'),400)})});
   leaving.forEach(c=>{const t=c.querySelector('.tick');t.checked=true;t.classList.add('just');gone(c,[{transform:'none',opacity:1},{transform:'none',opacity:1,offset:.45},{transform:'translateX(70px)',opacity:0}],{duration:620})});
-  if(leaving.length)$$('aside .up').forEach(e=>{const o=ups.find(u=>u.k==e.querySelector('.tick').dataset.id),y=o&&o.b.top-box(e).top;if(y)go(e,[{transform:`translateY(${y}px)`},{transform:'none'}],{duration:320,delay:300,fill:'backwards'})});
+  if(leaving.length)$$('aside label.up').forEach(e=>{const o=ups.find(u=>u.k==e.querySelector('.tick').dataset.id),y=o&&o.b.top-box(e).top;if(y)go(e,[{transform:`translateY(${y}px)`},{transform:'none'}],{duration:320,delay:300,fill:'backwards'})});
   if(leaving.length&&was.un&&!now.un&&S.key==cur_())jump()}
  if(now.cheer&&!was.cheer&&now.mo==was.mo&&now.p==was.p)jump();
  if(now.mo==was.mo&&now.doc==was.doc&&now.inc>was.inc+.004)coin();

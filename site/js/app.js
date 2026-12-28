@@ -1,7 +1,7 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
-import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
-import {PAGES,WINS,EASY,sug,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
+import {S,look,$,$$,esc,eur,num,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
+import {PAGES,WINS,EASY,sug,scanBox,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
 import {L,lang,title,M3,nm,short,day as dayOf} from './lang.js';
@@ -51,9 +51,10 @@ addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(d.p){
     const r0=rowOf(d.g,d.id);if(!r0)return;
-    edit((m,doc)=>{
+    edit((m,doc)=>{const was=d.g!='in'&&(d.p=='a'||d.p=='paid')?C.inAccount(doc):null;
       const r=m[d.g].find(r=>r.id==d.id);
-      if(d.p=='paid')r.paid=t.checked;
+      if(d.p=='paid'){r.paid=t.checked;if(r.auto&&!t.checked)r.held=true;else delete r.held}
+      else if(d.p=='auto'){r.auto=t.checked;delete r.held;if(r.auto){r.d??=doc.set.pay;C.autoPay(doc)}}
       else if(d.p=='chg'){r.chg=t.checked;r.est=t.checked&&!r.paid}
       else if(d.p=='a'){r.a=C.parse(t.value);r.est=false}
       else if(d.p=='l')r.l=C.parse(t.value)||undefined;
@@ -62,6 +63,7 @@ addEventListener('change',e=>{
       else if(d.p=='by')r.by=t.value||undefined;
       else if(d.p=='n'){r.n=t.value.trim();r.own=true}
       else if(d.p=='f'){r.f=t.value;if(r.f=='yearly'){r.d??=doc.set.pay;r.m??=C.at(doc,S.key,C.ord(doc,S.key,r.d)).getMonth()+1}}
+      C.already(doc,was);
     });
   }
   else if(d.goal){
@@ -107,7 +109,7 @@ addEventListener('input',e=>{
 /* ---- I just spent ---- */
 // a name from before goes where it went last time, unless a place was picked already
 function guess(s){
-  const x=C.known(S.doc,s.n);if(x&&(!s.to||s.auto)){s.to=x.id;s.auto=true}else if(!x&&s.auto){s.to='';s.auto=false}
+  if(s.edit)return;const x=C.known(S.doc,s.n);if(x&&(!s.to||s.auto)){s.to=x.id;s.auto=true}else if(!x&&s.auto){s.to='';s.auto=false}
   const b=$('.sug',win);if(b)b.innerHTML=sug(s,s==S.gap);
   for(const t of $$('.tile',win))t.classList.toggle('on',!!s.to&&(t.dataset.spto??t.dataset.gapto?.slice(3))==s.to);
 }
@@ -116,9 +118,37 @@ function addSpent(to){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);
   if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
   S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});r.n||=L('Something else')});S.spent=null;S.key=cur_();go('month');
-  toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.left(mon()))} left to spend.`,true);
+  toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`,true);
 }
-addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
+addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;if(n.edit)return saveSpent();n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
+// change a payment that is there already
+function saveSpent(){
+  const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
+  let r;S.key=s.k;edit((m,doc)=>{r=C.respend(doc,s.k,s.from,s.edit,{to:s.to,a,d:s.d,n:s.n.trim()})});if(!r)return go('month');
+  S.key=C.keyOf(S.doc,s.d);S.item={g:'spend',id:r.id};go('item');toast(L('Saved.'),true);
+}
+/* ---- a receipt: a photo on the phone, a picture on the computer ---- */
+const showScan=()=>{const e=$('#scan',win);if(e&&S.spent)e.innerHTML=scanBox(S.spent)};
+async function scan(file){
+  if(!S.doc||!file?.type.startsWith('image/'))return;
+  if(hash()!='spent'||!S.spent||S.spent.edit){S.spent=fresh();if(hash()=='spent')render();else go('spent')}
+  const s=S.spent;Object.assign(s,{scan:'busy',done:0,fx:null});const was=[s.a,s.n];setTimeout(showScan);
+  let x;try{x=await (await import('./receipt.js')).read(file,p=>{if(S.spent!=s||p<=s.done)return;s.done=p;const i=$('#scan .track i',win);if(i)i.style.width=Math.round(p*100)+'%'})}catch(e){console.warn(e);x=null}
+  if(S.spent!=s)return;
+  if(!x?.a){s.scan='no';s.thumb=x?.thumb;if(!x&&!navigator.onLine)toast(L('The first scan needs the internet.'));return render()}
+  const first=C.dayAt(S.doc,Object.keys(S.doc.months).sort()[0],0);
+  s.scan=x.sure?'ok':'maybe';s.thumb=x.thumb;
+  // another currency: show it, but never count it as this one. And what was typed while it was reading stays
+  if(x.cur&&x.cur!=S.doc.set.cur){s.scan='maybe';s.fx=[num(x.a)+' '+x.cur,x.cur];if(s.a==was[0])s.a=''}else if(s.a==was[0])s.a=num(x.a);
+  if(x.n&&s.n==was[1])s.n=x.n;if(x.d&&x.d>=first)s.d=x.d;
+  // the place: where this shop went last time, or where shops like it go
+  s.to='';s.auto=false;const k=C.known(S.doc,s.n),[g,id]=k?['spend',k.id]:C.place(S.doc,{n:s.n,d:s.d,a:-x.a}).split(':');if(g=='spend'){s.to=id;s.auto=true}
+  document.activeElement?.blur?.();render();$(s.fx?'[data-sp=a]':'.sug .btn',win)?.focus();
+}
+addEventListener('paste',e=>{const f=[...e.clipboardData?.files||[]].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();scan(f)}});
+const carried=e=>[...e.dataTransfer?.items||[]].some(i=>i.kind=='file');
+addEventListener('dragover',e=>{if(S.doc&&carried(e))e.preventDefault()});
+addEventListener('drop',e=>{const f=[...e.dataTransfer?.files||[]].find(f=>f.type.startsWith('image/'));if(e.dataTransfer?.files.length)e.preventDefault();if(f)scan(f)});
 /* ---- setup ---- */
 // picking a language loads the page again, so the answers wait here
 const keepSetup=()=>{try{S.setup?sessionStorage.setItem('chomik-setup',JSON.stringify(S.setup)):sessionStorage.removeItem('chomik-setup')}catch{}};
@@ -126,7 +156,7 @@ function begin(s){
   look.lang=lang;look.simple??=true;keepLook();S.setup=null;keepSetup();
   const d=S.doc=C.emptyDoc(s.cur,s.pay);S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n:L(n),a,f:'monthly',...x});
   m.in.push(row('Salary',C.parse(s.inc),{d:s.pay}));STARTERS.forEach(([g,n,,p],i)=>{if(s.picks.includes(i))m[g].push(row(n,0,{p}))});
-  if(s.bal?.trim())C.setBal(d,C.parse(s.bal));
+  if(s.bal?.trim())C.setBal(d,C.parse(s.bal)*(/^\D*[-−]/.test(s.bal)?-1:1));
   const name=s.goalN?.trim(),need=C.parse(s.goalA||'');
   if(name||need){const r={...row('',0,{p:2}),n:name||L('Savings')};m.save.push(r);d.goals[r.id]={...C.goal(d,r.id),target:need}}
   d.set.rem=!!s.rem;save();
@@ -194,7 +224,7 @@ const DO={
     const bill=k=='bill'?mon().bills.find(r=>r.id==id):null,a=bill?bill.a:k=='more'?t:Math.min(t,C.parse(g.a??String(t)));
     if(!a){const f=$('[data-gap]',win);f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
     const note=(g.n||'').trim();if(k!='save')edit((m,doc)=>C.found(doc,k=='bill'?{bill:id}:k=='more'?{more:true,a,n:L('Extra money')}:k=='dunno'?{note,to:mon().spend.find(r=>nm(r)==L('Not sure'))?.id||'new',a,n:L('Not sure')}:{note,to:id,a},g.bal));
-    const rest=C.cents(t-a);if(k=='more'||rest<.005)return done(L`All sorted. ${eur(C.left(mon()))} left to spend.`);
+    const rest=C.cents(t-a);if(k=='more'||rest<.005)return done(L`All sorted. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`);
     S.gap={bal:g.bal,left:rest};render();toast(L`${eur(rest)} is still missing.`);
   },
   baledit:()=>{S.balEdit=true;render();const f=$('.acct [data-bal]');f?.focus();f?.select()},
@@ -223,19 +253,24 @@ const DO={
   item:v=>{const [g,id]=v.split(':');S.item={g,id};go('item')},
   spday:v=>{S.spent.d=v;render()},
   spfor:v=>{S.spent=fresh();S.spent.to=v;go('spent')},
-  spto:v=>addSpent(v),
+  spto:v=>{if(S.spent.edit){S.spent.to=v;return render()}addSpent(v)},
+  spsave:()=>saveSpent(),
+  spback:()=>go('item'),
+  editpay:v=>{const {id}=S.item,e=rowOf('spend',id)?.log?.find(e=>e.id==v);if(!e)return;S.spent={a:num(Math.abs(e.a)),n:e.n||'',d:e.d,edit:v,from:id,to:id,k:S.key};go('spent')},
+  scan:()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>scan(i.files[0]);i.click()},
   unspend:v=>{const {id}=S.item;edit(m=>C.unspend(m.spend.find(r=>r.id==id),v));render();toast(L('Removed.'),true)},
   wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=doc.wish=doc.free=doc.seen=doc.shops=undefined});S.key=cur_();go('month');toast(L('Every row is gone.'),true)},
 };
 const swap=(doc,d)=>{for(const k in doc)delete doc[k];Object.assign(doc,d)};
 let after=null;
 addEventListener('click',e=>{
+  if(e.target.matches?.('.dayb input'))try{e.target.showPicker()}catch{}
   const pr=e.target.closest('[data-pr]'),t=pr||e.target.closest('button,tr[data-open]');if(!t||t.disabled)return;
   const d=t.dataset;
   if('themeSw'in d){const h=document.documentElement;look.theme=h.dataset.theme=h.dataset.theme=='dark'?'light':'dark';keepLook();return}
   for(const k in DO)if(k in d)return DO[k](d[k],d);
 });
-menu.addEventListener('beforetoggle',()=>{menu.innerHTML=menuHtml()});
+menu.addEventListener('beforetoggle',()=>{menu.innerHTML=menuHtml(page)});
 menu.addEventListener('click',e=>{if(e.target.closest('a,button'))menu.hidePopover()});
 win.addEventListener('cancel',e=>{e.preventDefault();if(!S.code&&!S.ask)go(page)});
 win.addEventListener('mousedown',e=>{if(e.target==win&&!S.code&&!S.ask)go(page)});
@@ -276,10 +311,10 @@ addEventListener('keydown',e=>{
 /* ---- search ---- */
 const find=()=>{if(!S.doc)return;dlg.innerHTML=`<div class="sb">${ic('search')}<input id="sq" placeholder="${L('Find a row or a payment, in any month')}" aria-label="${L('Search')}"></div><div id="hits"></div>`;if(!dlg.open)dlg.showModal();hits()};
 function hits(){
-  const v=$('#sq').value.trim().toLowerCase();if(!v){$('#hits').innerHTML=`<p class="dim" style="padding:12px 18px">${L('Type a name, like “food”.')}</p>`;return}
-  const l=Object.keys({...S.doc.months,[cur_()]:1}).sort().reverse().flatMap(k=>C.GROUPS.flatMap(g=>C.monthAt(S.doc,k)[g].filter(r=>nm(r).toLowerCase().includes(v)).map(r=>({k,g,r}))));
+  const v=C.plain($('#sq').value.trim());if(!v){$('#hits').innerHTML=`<p class="dim" style="padding:12px 18px">${L('Type a name, like “food”.')}</p>`;return}
+  const l=Object.keys({...S.doc.months,[cur_()]:1}).sort().reverse().flatMap(k=>C.GROUPS.flatMap(g=>C.monthAt(S.doc,k)[g].filter(r=>C.plain(nm(r)).includes(v)).map(r=>({k,g,r}))));
   // single payments, by what was typed with them
-  const pay=Object.keys(S.doc.months).flatMap(k=>S.doc.months[k].spend.flatMap(r=>(r.log||[]).filter(e=>e.n?.toLowerCase().includes(v)).map(e=>({k,g:'spend',r,e})))).sort((a,b)=>a.e.d<b.e.d?1:-1);
+  const pay=Object.keys(S.doc.months).flatMap(k=>S.doc.months[k].spend.flatMap(r=>(r.log||[]).filter(e=>C.plain(e.n||'').includes(v)).map(e=>({k,g:'spend',r,e})))).sort((a,b)=>a.e.d<b.e.d?1:-1);
   l.unshift(...pay);l.splice(60);
   const t=C.total(pay.map(x=>x.e)),sum=v.length<2||t.c<2?'':`<div class="tot"><span>${esc($('#sq').value.trim())}</span><b>${t.n?L`${M(t.a)} this year`:L`${M(t.all)} in all`}</b><span class="dim">${t.n?L`${t.n} {0|payment|payments}`+(t.c>t.n?', '+L`${M(t.all)} in all`:''):L`${t.c} {0|payment|payments}`}</span></div>`;
   $('#hits').innerHTML=l.length?sum+l.map(({k,g,r,e})=>e?`<button class="hit" data-hitp="${k}|${r.id}"><span>${esc(e.n)}</span><span class="dim">${esc(nm(r))}</span>${M(e.a)}<span class="dim">${short(dayOf(e.d))}${k.slice(0,4)==cur_().slice(0,4)?'':' '+e.d.slice(0,4)}</span></button>`:`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(nm(r))}</span><span class="dim">${L(C.T[g])}</span>${M(r.a)}<span class="dim">${M3[+k.slice(5)-1]}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>${L`Nothing called “${esc(v)}”`}</b>${L('Check the spelling, or try a shorter word.')}</span></div>`;
@@ -320,7 +355,7 @@ addEventListener('submit',async e=>{
     const r=await sync.enter(f,v);S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
   }catch(x){S.wait=false;S.err=x.message;render()}
 });
-sync.setup({get:()=>S.doc,put:(d,all)=>{setDoc(d);if(all)forgetDays();if(all)S.key=cur_();else if(!S.key)S.key=cur_();later()},changed:()=>{if(win.open)later();if(menu.matches(':popover-open'))menu.innerHTML=menuHtml()}});
+sync.setup({get:()=>S.doc,put:(d,all)=>{setDoc(d);if(all)forgetDays();if(all)S.key=cur_();else if(!S.key)S.key=cur_();later()},changed:()=>{if(win.open)later();if(menu.matches(':popover-open'))menu.innerHTML=menuHtml(page)}});
 onSave(()=>sync.soon());
 setInterval(()=>{if(document.visibilityState=='visible')sync.sync()},30_000);
 for(const [t,n] of [[document,'visibilitychange'],[window,'online'],[window,'focus']])t.addEventListener(n,()=>{if(document.visibilityState=='visible'){sync.sync();newDay()}});
@@ -332,6 +367,7 @@ let today='';
 function newDay(){
   if(!S.doc)return;const now=cur_(),d=stamp();
   if(!S.doc.months[now]&&Object.keys(S.doc.months).some(k=>k<now)){S.doc.months[now]=C.copyMonth(S.doc,now);save();S.key=now;later()}
+  const l=C.autoPay(S.doc);if(l.length){save();later();toast(l.length==1?L`${nm(l[0])||L('A bill')} paid itself, so it is ticked.`:L`${l.length} {0|bill|bills} paid themselves, so they are ticked.`)}
   if(d!=today){if(today){later()}today=d}
   remind();
 }
