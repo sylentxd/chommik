@@ -368,6 +368,16 @@ export function place(doc,p){
     for(const g of l){const r=m[g].find(ok);if(r)return g+':'+r.id}
   return '';
 }
+// one line like "lidl 24": what it was, how much, and the spending row it fits
+export function quick(doc,text){
+  const l=[...text.matchAll(/(^|\s)[€$£]?(\d[\d.,]*(?:\s?\+\s?\d[\d.,]*)*)\s?(?:€|\$|£|eur|euro|usd|gbp|czk|kč|kc|pln|zł|zl|cad)?(?=\s|$)/gi)],end=l.at(-1);
+  const m=end&&end.index+end[0].length==text.trimEnd().length?end:l[0],a=m?parse(m[2]):0;
+  let n=(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length):text).replace(/\s+/g,' ').trim();if(!n)return {a,n,to:''};
+  const d=dayBack(0),k=known(doc,n),[g,id]=k?['spend',k.id]:place(doc,{n,d,a:-a}).split(':'),to=g=='spend'?id:'';
+  // "food 24" is just the row itself, not something bought in it
+  if(to&&plain(monthAt(doc,keyOf(doc,d)).spend.find(r=>r.id==to).n).trim()==plain(n))n='';
+  return {a,n:n&&n[0].toUpperCase()+n.slice(1),to};
+}
 // banks shout: KVETY U ANNY becomes Kvety U Anny
 const calm=n=>n==n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-/])\p{L}/gu,x=>x.toUpperCase()):n;
 // Spending adds up. A bill or a pay takes the real amount, and more payments of the same row in that month add to it.

@@ -28,9 +28,10 @@ async function device(w=1440,h=900){
     async ev(x){const r=await c('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true,userGesture:true});if(r.exceptionDetails)throw Error(x+' → '+r.exceptionDetails.exception.description);return r.result.value},
     async until(x,what=x){for(let i=0;i<80;i++){if(await d.ev(`!!(${x})`))return;await zz(100)}if(PICS)await d.pic('failed');throw Error('waited too long for: '+what)},
     async click(s,o={}){const e=`(${JSON.stringify(s)}.startsWith('text=')?[...document.querySelectorAll('button,a')].find(b=>b.offsetParent&&b.textContent.trim()==${JSON.stringify(s.slice(5))}):document.querySelector(${JSON.stringify(s)}))`;await d.until(e,s);
-      // a window that is still opening moves its buttons: click only when this one stands still
-      const at=()=>d.ev(`{const e=${e};e?.scrollIntoView({block:'nearest'});const b=e?.getBoundingClientRect();b?[b.left+b.width/2,b.top+b.height/2]:null}`);
-      let x,y;for(let i=0,last;i<40;i++){const p=await at();if(p&&last&&Math.hypot(p[0]-last[0],p[1]-last[1])<.5){[x,y]=p;break}last=p;await zz(30)}
+      // a window that is still opening moves its buttons: click only when nothing around this one is moving, and it is on top
+      const at=()=>d.ev(`{const e=${e};if(e&&!window.near_)window.near_=e=>document.getAnimations().some(a=>a.effect?.target?.contains?.(e)&&a.playState!='finished'&&a.effect.getComputedTiming().endTime<2000);
+        e?.scrollIntoView({block:'nearest'});const b=e?.getBoundingClientRect(),x=b&&b.left+b.width/2,y=b&&b.top+b.height/2,t=b&&document.elementFromPoint(x,y);b&&!near_(e)&&t&&(e.contains(t)||t.contains(e)||t.closest('label')?.contains(e))?[x,y]:null}`);
+      let x,y;for(let i=0,last;i<120;i++){const p=await at();if(p&&last&&Math.hypot(p[0]-last[0],p[1]-last[1])<.5){[x,y]=p;break}last=p;await zz(30)}
       if(x==null)throw Error('never stood still: '+s);
       for(const type of ['mousePressed','mouseReleased'])await c('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1});await zz(o.wait??120)},
     async key(key,modifiers=0,code=key,vk){await c('Input.dispatchKeyEvent',{type:'keyDown',key,code,modifiers,windowsVirtualKeyCode:vk??{Enter:13,Tab:9,Escape:27,ArrowUp:38,ArrowDown:40}[key]??key.toUpperCase().charCodeAt(0),...(key=='Enter'?{text:'\r'}:{})});await c('Input.dispatchKeyEvent',{type:'keyUp',key,code,modifiers});await zz(120)},
@@ -72,7 +73,7 @@ try{
   ok('coming up: tomorrow',/^Late.*Spotify/.test(await A.text('aside .up')));
   for(const x of ['Spotify','Internet','Netflix'])await A.click(R('bills',x,'paid'),{wait:750});
   ok('paid bills leave the side',await A.text('aside .up'),'TomorrowCar insurance€420.00');
-  await A.click(R('bills','Electricity','n'));await A.ev(`document.querySelector('${R('bills','Electricity','chg').replace(/'/g,"\\'")}').click()`);await zz(150);await A.click(R('bills','Car insurance','n'));await A.pic('02b-open');await A.ev('document.activeElement.blur()');await A.pic('02-month');await A.size(1100,760);await A.pic('02c-narrow');await A.size(1440,900);
+  await A.click(R('bills','Electricity','n'));await A.click('.row.open [data-om]');await A.ev(`document.querySelector('${R('bills','Electricity','chg').replace(/'/g,"\\'")}').click()`);await zz(150);await A.click(R('bills','Car insurance','n'));await A.pic('02b-open');await A.ev('document.activeElement.blur()');await A.pic('02-month');await A.size(1100,760);await A.pic('02c-narrow');await A.size(1440,900);
 
   // keyboard: Enter adds, Ctrl+Z takes back, Alt+arrow moves
   await A.click(R('in','Salary','a'));await A.key('Enter');await zz(150);
@@ -82,6 +83,10 @@ try{
   await A.click(R('in','Side work','n'));await A.key('ArrowUp',1);
   ok('Alt+up moves',await A.ev(`document.querySelector('.row [data-g=in][data-p=n]').value`),'Side work');
   await A.key('z',2,'KeyZ');
+  // the mouse drags a row by its icon, and that opens nothing
+  {const at=n=>A.ev(`{const b=[...document.querySelectorAll('.row')].find(r=>r.querySelector('[data-g=in][data-p=n]')?.value=='${n}').querySelector('.ri').getBoundingClientRect();[b.left+b.width/2,b.top+b.height/2]}`),[x,y]=await at('Side work'),[,y2]=await at('Salary'),m=(type,y,buttons=1)=>A.c('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons,clickCount:1});
+  await m('mousePressed',y);for(let i=1;i<=5;i++)await m('mouseMoved',y+(y2-y)*i/5);await m('mouseReleased',y2,0);await zz(200);
+  ok('dragging moves',await A.ev(`document.querySelector('.row [data-g=in][data-p=n]').value+document.querySelectorAll('#win[open]').length`),'Side work0');await A.key('z',2,'KeyZ')}
   await A.click(R('spend','Fun','n'));await zz(50);await A.click(`.row:has([value="Fun"]) [data-del]`);ok('row gone',await A.ev(`!document.querySelector('[value="Fun"]')`));
   await A.click('#toast button');ok('Undo in the message',await A.ev(`!!document.querySelector('[value="Fun"]')`));
   await A.click('.row:has([value="Internet"]) [data-pr]');ok('priority click',(await A.doc()).months['2026-12'].bills.find(r=>r.n=='Internet').p,3);
@@ -107,7 +112,7 @@ try{
   await A.set(`[data-goal="${trip}"][data-gp=target]`,'1200');
   ok('goal: four months of 150',/€600 of €1,200/.test(await A.ev(`document.querySelector('[data-goal="${trip}"]').closest('section').textContent`)));
   ok('goal: ready in',/Ready in April 2027/.test(await A.ev(`document.querySelector('[data-goal="${trip}"]').closest('section').textContent`)));
-  await A.go('month');await change(`select[data-goal="${loan}"]`,'loan');await change(`select[data-goal="${rain}"]`,'rain');await A.go('goals');
+  await A.go('month');for(const [id,v] of [[loan,'loan'],[rain,'rain']]){await A.click(`.row[data-k="save:${id}"] .n`);await A.click('.row.open [data-om]');await change(`select[data-goal="${id}"]`,v)}await A.go('goals');
   await A.set(`[data-goal="${loan}"][data-gp=owed]`,'3200');await A.set(`[data-goal="${loan}"][data-gp=rate]`,'6');await A.set(`[data-goal="${loan}"][data-gp=extra]`,'50');
   ok('loan: extra money helps',/6 months sooner/.test(await A.ev(`document.querySelector('[data-goal="${loan}"]').closest('section').textContent`)));
   ok('goal: fields stay open while typing',await A.ev(`!!document.querySelector('[data-goal="${loan}"][data-gp=extra]')`),true);await A.click(`[data-gedit="${loan}"]`);ok('goal: Done closes them',await A.ev(`!document.querySelector('[data-goal="${loan}"]')`));await A.click(`[data-gedit="${trip}"]`);ok('goal: Edit opens them',await A.ev(`document.activeElement.dataset.gp`),'target');await A.click(`[data-gedit="${trip}"]`);
@@ -184,7 +189,7 @@ try{
   for(const [n,a] of [['New bike','650'],['Headphones','180'],['Sofa','1900']]){await A.click('[data-wadd]');await A.c('Input.insertText',{text:n});await A.ev('document.activeElement.blur()');await zz(80);const id=(await A.doc()).wish.at(-1).id;await A.set(`[data-wish="${id}"][data-wp=a]`,a)}
   ok('wishes get a month',await A.ev(`[...document.querySelectorAll('.ws>span:nth-child(3)')].map(x=>x.textContent).join()`),await A.ev(`import('./js/core.js').then(C=>C.wishes(JSON.parse(localStorage.chomik)).map(({n})=>n?C.title(C.shift('2026-12',n))+' '+C.shift('2026-12',n).slice(0,4):'This month').join())`));
   await A.pic('33-goals');await A.ev(`document.querySelector('.ws').scrollIntoView()`);await A.pic('33b-wishes');
-  await A.click('.ws:nth-of-type(2) [data-wup]');const wid=(await A.doc()).wish[0];await A.click(`[data-wbuy="${wid.id}"]`);ok('bought: it is spending now',(await A.doc()).months['2026-12'].spend.at(-1).n,wid.n);await A.click('#toast button');ok('and Undo takes it back',(await A.doc()).wish.length,3);
+  await A.ev(`document.querySelector('.ws:nth-of-type(2) .grip').focus()`);await A.key('ArrowUp');const wid=(await A.doc()).wish[0];await A.click(`[data-wbuy="${wid.id}"]`);ok('bought: it is spending now',(await A.doc()).months['2026-12'].spend.at(-1).n,wid.n);await A.click('#toast button');ok('and Undo takes it back',(await A.doc()).wish.length,3);
   await A.go('whatif');ok('no pay: how long',/would last .* months/.test(await A.ev(`document.querySelector('aside').textContent`)));await A.click('[data-nopay]');ok('no pay: tried',/^−/.test(await A.text('aside .top strong')));await A.pic('34-nopay');
   await A.go('subs');ok('price in subscriptions',/up €2.00 since December/.test(await A.ev(`document.querySelector('tbody').textContent`)));await A.pic('35-subs');
   // a bank file, in the old Windows letters
@@ -240,7 +245,7 @@ try{
   await C.load(link.split('/').pop());await C.pic('16-join');await C.click('text=Join');await C.until(`document.querySelector('[value="Side work"]')`);ok('the partner sees the shared budget',await C.text('.wa strong')!=null);
   await C.set(R('in','Side work','a'),'400');await zz(1800);await both();await zz(1500);ok('the partner’s change arrives',(await A.doc()).months['2026-12'].in.find(r=>r.n=='Side work').a,400);
   // who paid what
-  await A.go('month');await A.click(R('bills','Rent','n'));await A.ev(`{const e=document.querySelector('.row.open [data-p=by]');e.value='${me}';e.dispatchEvent(new Event('change',{bubbles:true}))}`);await A.ev('document.activeElement.blur()');await zz(150);if(!(await A.doc()).months['2026-12'].bills.find(r=>r.n=='Rent').paid)await A.click(R('bills','Rent','paid'),{wait:700});ok('who owes whom',await A.text('.ow'),you+' owes you€390.00');await A.pic('17b-owes');
+  await A.go('month');await A.click(R('bills','Rent','n'));await A.click('.row.open [data-om]');await A.ev(`{const e=document.querySelector('.row.open [data-p=by]');e.value='${me}';e.dispatchEvent(new Event('change',{bubbles:true}))}`);await A.ev('document.activeElement.blur()');await zz(150);if(!(await A.doc()).months['2026-12'].bills.find(r=>r.n=='Rent').paid)await A.click(R('bills','Rent','paid'),{wait:700});ok('who owes whom',await A.text('.ow'),you+' owes you€390.00');await A.pic('17b-owes');
   await zz(1800);await C.ev(`dispatchEvent(new Event('focus'))`);await C.until(`document.querySelector('.ow')`);ok('the partner sees it too',await C.text('.ow'),'You owe '+me+'€390.00');
   await A.go('settings');await A.until(`document.querySelector('[data-kick]')`);await A.pic('17-shared');await A.click('[data-kick]');await zz(600);await C.ev(`dispatchEvent(new Event('focus'))`);await C.until(`document.querySelector('[value="Annas pay"]')`,'the own budget to come back');
   ok('removed: own budget is back',await C.ev(`!document.querySelector('[value="Side work"]')`));

@@ -1,7 +1,7 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
 import {S,look,$,$$,esc,eur,num,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
-import {PAGES,WINS,EASY,sug,scanBox,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
+import {cards,quickOut,PAGES,WINS,EASY,sug,scanBox,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
 import {L,lang,title,M3,nm,short,day as dayOf} from './lang.js';
@@ -13,7 +13,7 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','grip','om','quick','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
@@ -30,7 +30,7 @@ const render=wrap(()=>{
   }
   if(w){win.innerHTML=WINS[w]();if(!win.open)win.showModal();if(lastWin==w){win.scrollTop=wy;const l=$$('form input',win);if(kept?.length==l.length)l.forEach((i,n)=>{if(!i.value)i.value=kept[n]})}lastWin=w}
   else{if(win.open)win.close();lastWin=''}
-  if(sel){const e=$(sel,inApp?app:win.open?win:app);if(e&&e!=document.activeElement){e.focus({preventScroll:true});if(typed){e.value=typed[0];e.setSelectionRange?.(typed[1],typed[2])}else if(e.matches('.a'))e.select()}}
+  if(sel){const e=$(sel,inApp?app:win.open?win:app);if(e&&e!=document.activeElement){if(f.closest('.row.open'))e.closest('.row')?.classList.add('open');e.focus({preventScroll:true});if(typed){e.value=typed[0];e.setSelectionRange?.(typed[1],typed[2])}else if(e.matches('.a'))e.select()}}
   seat();openRow();
   document.title=!S.doc||page=='month'?'Chommik':`${document.querySelector('.pane h1')?.textContent||'Chommik'} · Chommik`;
 });
@@ -102,6 +102,7 @@ addEventListener('input',e=>{
   if(e.target.name=='otp'&&/^\D*(\d\D*){6}$/.test(e.target.value)&&!S.wait)e.target.form.requestSubmit();
   const d=e.target.dataset,v=e.target.value;
   if(e.target.id=='sq')hits();
+  if('quick'in d){S.quick=v;$('#qo').innerHTML=quickOut()}
   if(d.su&&d.su!='cur'&&d.su!='pay'&&S.setup){S.setup[d.su]=v;keepSetup()}
   if('gapn'in d&&S.gap){S.gap.n=v;guess(S.gap)}
   if('gap'in d&&S.gap){S.gap.a=v;e.target.closest('.amt').classList.remove('bad')}
@@ -122,6 +123,13 @@ function addSpent(to){
   toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`,true);
 }
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;if(n.edit)return saveSpent();n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
+// "lidl 24" and Enter. When Chommik does not know the place, it asks
+function addQuick(){
+  const q=C.quick(S.doc,S.quick||'');if(!q.a){$('[data-quick]')?.focus();return toast(L('Type how much too, like “lidl 24”.'))}
+  S.quick='';const i=$('[data-quick]');if(i)i.value='';
+  S.spent={a:num(q.a),n:q.n,d:C.dayBack(0)};if(q.to)addSpent(q.to);else go('spent');
+}
+addEventListener('keydown',e=>{if(e.key=='Enter'&&'quick'in(e.target.dataset||{})){e.preventDefault();addQuick()}});
 // change a payment that is there already
 function saveSpent(){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
@@ -175,8 +183,10 @@ const setP=(g,id,p)=>{edit(m=>{m[g].find(r=>r.id==id).p=p});render()};
 const DO={
   add:v=>{const id=add(v,mon()[v].length);render();focusRow(v,id,'n')},
   del:(_,d)=>{const r=rowOf(d.g,d.id);if(!r)return;edit(m=>{m[d.g]=m[d.g].filter(x=>x.id!=d.id)});document.activeElement.blur();render();toast(L`${nm(r)||L('The row')} is gone.`,true)},
-  move:(v,d)=>move(d.g,d.id,+v),
   undo:()=>back(true),
+  om:(_,d)=>{const k=d.g+':'+d.id;S.om=S.om==k?'':k;render()},
+  qadd:()=>addQuick(),
+  cx:v=>{const {g,id}=S.ctx;shutCtx();if(v=='paid')paid(id);else if(v=='del')DO.del('',{g,id});else if(v=='pay')DO.spfor(id);else DO.item(g+':'+id)},
   hide:()=>{look.hide=!look.hide;keepLook();render()},
   search:()=>find(),
   view:v=>{look.view=v;keepLook();render();$(`.vs [data-view="${v}"]`)?.focus()},
@@ -197,7 +207,6 @@ const DO={
   free:v=>{const k=S.key;S.key=cur_();edit((m,doc)=>{const f=doc.free??={};if(f[v])delete f[v];else f[v]=1});S.key=k;render()},
   wadd:()=>{const id=C.uid();S.key=cur_();edit((m,doc)=>{(doc.wish??=[]).push({id,n:'',a:0})});render();$(`[data-wish="${id}"]`).focus()},
   wdel:v=>{const w=S.doc.wish.find(w=>w.id==v);edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v)});render();toast(L`${w.n||L('The wish')} is gone.`,true)},
-  wup:v=>{edit((m,doc)=>{const i=doc.wish.findIndex(w=>w.id==v);if(i>0)doc.wish.splice(i-1,0,...doc.wish.splice(i,1))});render()},
   wbuy:v=>{const w=S.doc.wish.find(w=>w.id==v);S.key=cur_();edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v);m.spend.push({id:C.uid(),n:w.n,a:w.a,f:'once',p:3})});render();toast(L`${w.n||L('It')} is in your spending now.`,true)},
   nopay:()=>{for(const r of C.monthAt(S.doc,cur_()).in)S.what.off[r.id]=true;render()},
   bankadd:()=>{const l=S.bank;let n=0;S.key=cur_();edit((m,doc)=>{n=C.addBankTo(doc,l)});S.bank=null;look.view='list';keepLook();go('month');toast(L`${n} {0|payment|payments} added.`,true)},
@@ -289,6 +298,144 @@ addEventListener('hashchange',()=>{
   if(hash()!='account'){if(hash()!='invite')S.invite=false;S.err='';S.code='';if(S.ask){S.ask=false}}
   render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();if(hash()=='wipe')$('[name=pass]',win)?.focus();const f=after;after=null;f?.();
 });
+
+/* ---- drag a row or a wish to another place ---- */
+// by the handle, or with a mouse by any spot that is not a field
+let mv=null;
+const place=(e,j)=>{
+  const g=e.dataset.k?.split(':')[0],id=e.dataset.w??e.dataset.k.slice(g.length+1);
+  edit((m,doc)=>{const l=g?m[g]:doc.wish,i=l.findIndex(x=>x.id==id);if(i>=0)l.splice(j,0,...l.splice(i,1))});render();
+};
+const lines=e=>[...e.parentNode.children].filter(x=>x.classList.contains(e.classList[0]));
+addEventListener('pointerdown',e=>{
+  if(e.button||mv||S.setup)return;
+  const h=e.target.closest?.('[data-grip]'),t=e.target.closest?.('.row,.ws');
+  if(!t||!h&&(e.pointerType!='mouse'||e.target.closest('input,select,label,.op,.mv')))return;
+  mv={t,h,id:e.pointerId,y:e.clientY,at:e.clientY,on:false};
+});
+function drags(){
+  const {t,l,i,box}=mv,by=mv.at-mv.y+(box.scrollTop-mv.top),mid=mv.b[i].top+mv.b[i].height/2+by;
+  const dy=Math.max(mv.b[0].top-mv.b[i].top,Math.min(mv.b.at(-1).bottom-mv.b[i].bottom,by));
+  // a row gives way once the middle of the dragged one is past its own middle
+  mv.j=mv.b.filter((b,n)=>n!=i&&(n<i?b.top+b.height/2<mid-(mv.b[i].height-b.height)/2:b.top+b.height/2<mid+(mv.b[i].height-b.height)/2)).length;
+  l.forEach((x,n)=>x.style.transform=n==i?`translateY(${dy}px)`:n>i&&n<=mv.j?`translateY(${-mv.step}px)`:n<i&&n>=mv.j?`translateY(${mv.step}px)`:'');
+}
+addEventListener('pointermove',e=>{
+  if(!mv||e.pointerId!=mv.id)return;mv.at=e.clientY;
+  if(!mv.on){
+    if(Math.abs(mv.at-mv.y)<5)return;
+    const l=lines(mv.t);if(l.length<2||!mv.t.isConnected)return mv=null;
+    const b=l.map(x=>x.getBoundingClientRect()),i=l.indexOf(mv.t);let box=mv.t.parentNode;
+    while(box!=document.documentElement&&!(box.scrollHeight>box.clientHeight&&/auto|scroll/.test(getComputedStyle(box).overflowY)))box=box.parentNode;
+    // how far the others move: the row and the gap after it
+    Object.assign(mv,{on:true,l,b,i,j:i,box,top:box.scrollTop,step:i<l.length-1?b[i+1].top-b[i].top:b[i].bottom-b[i-1].bottom});
+    mv.t.setPointerCapture(mv.id);mv.t.classList.add('lift');document.body.classList.add('moving');getSelection().removeAllRanges();
+    // near the edge the page scrolls along
+    const step=()=>{if(!mv?.on)return;const r=box==document.documentElement?{top:0,bottom:innerHeight}:box.getBoundingClientRect(),v=mv.at<r.top+44?-7:mv.at>r.bottom-44?7:0;if(v){box.scrollTop+=v;drags()}requestAnimationFrame(step)};step();
+  }
+  drags();
+});
+const drop=keep=>{
+  if(!mv)return;const m=mv;mv=null;if(!m.on)return;
+  document.body.classList.remove('moving');m.t.classList.remove('lift');m.l.forEach(x=>x.style.transform='');
+  // the click that ends a drag opens nothing
+  const no=e=>{e.stopPropagation();e.preventDefault()};addEventListener('click',no,{capture:true,once:true});setTimeout(()=>removeEventListener('click',no,true));
+  if(keep&&m.j!=m.i)place(m.t,m.j);
+};
+addEventListener('pointerup',()=>drop(true));addEventListener('pointercancel',()=>drop(false));
+addEventListener('keydown',e=>{
+  if(mv?.on&&e.key=='Escape'){e.preventDefault();return drop(false)}
+  const t=e.target.closest?.('[data-grip]'),by={ArrowUp:-1,ArrowDown:1}[e.key];if(!t||!by)return;
+  e.preventDefault();const x=t.closest('.row,.ws'),l=lines(x),j=l.indexOf(x)+by;if(j>=0&&j<l.length)place(x,j);
+});
+
+/* ---- a finger or the mouse on a row, a calendar bill or a card ----
+   finger: swipe a row, or hold for the menu. A bill in the calendar and a card's title can be held and then dragged.
+   mouse: drag those two, right click for the menu */
+const paid=id=>{
+  const r0=rowOf('bills',id);if(!r0)return;const on=!r0.paid;
+  edit((m,doc)=>{const was=C.inAccount(doc),r=m.bills.find(r=>r.id==id);r.paid=on;if(r.auto&&!on)r.held=true;else delete r.held;C.already(doc,was)});render();
+  toast(on?L`${nm(r0)||L('The row')} is paid.`:L`${nm(r0)||L('The row')} is not paid.`,true);
+};
+const canTick=(g,r)=>g=='bills'&&!(r.f=='yearly'&&r.m&&C.due(S.doc,S.key,{...r,d:r.d||S.doc.set.pay})==null);
+const ctx=document.createElement('div');ctx.id='ctx';ctx.setAttribute('role','menu');
+const shutCtx=()=>ctx.remove();
+function showCtx(t,x,y){
+  const [g,id]=t.dataset.k.split(/:(.*)/s),r=rowOf(g,id);if(!r)return;S.ctx={g,id};
+  ctx.innerHTML=`<b>${esc(nm(r))||L('No name')}</b>`+[canTick(g,r)&&['paid','ok',r.paid?L('Not paid'):L('Paid')],g=='spend'&&S.key==cur_()&&['pay','plus',L('I just spent')],['past','year',L('Past months')],['del','trash',L('Remove')]].filter(Boolean).map(([k,i,n])=>`<button role="menuitem" data-cx="${k}">${ic(i)}${n}</button>`).join('');
+  document.body.append(ctx);const b=ctx.getBoundingClientRect();
+  ctx.style.left=Math.max(8,Math.min(x,innerWidth-b.width-8))+'px';ctx.style.top=Math.max(8,y+b.height+8>innerHeight?y-b.height:y)+'px';$('button',ctx).focus({preventScroll:true});
+}
+let was=null,pr=null;
+addEventListener('pointerdown',e=>{was=document.activeElement;if(!ctx.contains(e.target))shutCtx()},true);
+addEventListener('keydown',e=>{
+  if(!ctx.isConnected)return;const l=$$('button',ctx),i=l.indexOf(document.activeElement);
+  if(e.key=='Escape'||e.key=='Tab'){e.preventDefault();shutCtx()}
+  else if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();l[(i+(e.key=='ArrowDown'?1:-1)+l.length)%l.length].focus()}
+},true);
+addEventListener('scroll',shutCtx,true);addEventListener('hashchange',shutCtx);addEventListener('blur',shutCtx);
+// a right click does not open the row; inside a field that is being edited, the browser's own menu stays
+addEventListener('mousedown',e=>{if(e.button==2&&e.target.closest?.('[data-k]')&&e.target!=was)e.preventDefault()},true);
+addEventListener('contextmenu',e=>{
+  const t=e.target.closest?.('[data-k]');if(!t){if(pr)e.preventDefault();return}
+  if(pr||e.pointerType=='touch')return e.preventDefault();
+  if(S.setup||e.target.matches('input')&&e.target==was)return;
+  e.preventDefault();showCtx(t,e.clientX,e.clientY);
+});
+const noClick=ms=>{const no=e=>{e.stopPropagation();e.preventDefault()};addEventListener('click',no,{capture:true,once:true});setTimeout(()=>removeEventListener('click',no,true),ms)};
+const near=()=>$$('.dz').forEach(x=>x.classList.remove('dz'));
+addEventListener('pointerdown',e=>{
+  if(pr||mv?.h||e.button||!S.doc||S.setup)return;const touch=e.pointerType!='mouse';
+  const t=e.target.closest?.(touch?'[data-k],.two [data-card]>.gh':'.ch,.two [data-card]>.gh');if(!t||touch&&e.target.matches('input')&&e.target==document.activeElement)return;
+  pr={t,touch,id:e.pointerId,x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,mode:'',kind:t.matches('.ch')?'day':t.matches('.gh')?'card':'row'};
+  // after a hold the browser would still send a click and open the keyboard
+  const p=pr;if(touch)e.target.addEventListener('touchend',e=>{if(p.mode&&e.cancelable)e.preventDefault()},{once:true,passive:false});
+  if(touch)pr.timer=setTimeout(()=>{if(!pr||pr.mode)return;pr.mode='held';navigator.vibrate?.(12);if(pr.kind=='card')lift();else showCtx(pr.t,pr.x,pr.y+14)},430);
+});
+// a small copy follows the pointer
+function lift(){
+  const {t,kind}=pr;shutCtx();pr.mode='lift';pr.box=t.closest('.cal,.two');while(pr.box!=document.documentElement&&!(pr.box.scrollHeight>pr.box.clientHeight&&/auto|scroll/.test(getComputedStyle(pr.box).overflowY)))pr.box=pr.box.parentElement;
+  const g=pr.g=document.createElement('div');g.className='carry '+(kind=='day'?t.className:'');g.innerHTML=kind=='day'?t.innerHTML:`${$(':scope>.ic',t).outerHTML}<b>${esc($('h2',t).textContent)}</b>`;
+  if(kind=='day')g.style.width=Math.max(120,t.offsetWidth)+'px';document.body.append(g);document.body.classList.add('moving');(kind=='day'?t:t.parentNode).classList.add('from');getSelection().removeAllRanges();try{t.setPointerCapture(pr.id)}catch{}
+  const step=()=>{if(pr?.mode!='lift')return;const b=pr.box==document.documentElement?{top:0,bottom:innerHeight}:pr.box.getBoundingClientRect(),v=pr.cy<b.top+40?-7:pr.cy>b.bottom-40?7:0;if(v){pr.box.scrollTop+=v;follow()}requestAnimationFrame(step)};step();follow();
+}
+function follow(){
+  const {g,kind,cx,cy,t}=pr;g.style.transform=`translate(${cx+10}px,${cy-16}px)`;near();
+  const o=document.elementFromPoint(cx,cy)?.closest(kind=='day'?'.day[data-o]':'.two [data-card]');pr.on=o&&o!=(kind=='day'?t.closest('.day'):t.parentNode)?o:null;pr.on?.classList.add('dz');
+}
+addEventListener('pointermove',e=>{
+  if(!pr||e.pointerId!=pr.id)return;pr.cx=e.clientX;pr.cy=e.clientY;const dx=pr.cx-pr.x,dy=pr.cy-pr.y,far=Math.hypot(dx,dy);
+  if(pr.mode=='lift')return follow();
+  if(pr.mode=='held'){if(far>10&&pr.kind=='day')lift();return}
+  if(!pr.mode){
+    if(!pr.touch){if(far>5)lift();return}
+    if(far<9)return;clearTimeout(pr.timer);
+    if(!pr.t.matches('.two .row')||Math.abs(dx)<Math.abs(dy)*1.4)return pr=null;
+    const [g,id]=pr.t.dataset.k.split(/:(.*)/s),r=rowOf(g,id);if(!r)return pr=null;
+    pr.mode='swipe';pr.tick=canTick(g,r);pr.g=document.createElement('div');pr.g.className='swb';pr.g.style.cssText=`top:${pr.t.offsetTop}px;height:${pr.t.offsetHeight}px`;pr.g.innerHTML=`<span>${ic('ok')}${r.paid?L('Not paid'):L('Paid')}</span><span>${L('Remove')}${ic('trash')}</span>`;
+    pr.t.before(pr.g);pr.t.classList.add('sw');try{pr.t.setPointerCapture(pr.id)}catch{}
+  }
+  // no tick to change: the row gives only a little to the right
+  const x=dx>0&&!pr.tick?Math.min(14,dx*.15):dx;pr.go=Math.abs(x)>84?Math.sign(x):0;pr.t.style.transform=`translateX(${x}px)`;pr.g.className='swb '+(x>0?'r':'l')+(pr.go?' go':'');
+});
+// while a row is swiped or something is held, the page stays still
+addEventListener('touchmove',e=>{if(pr?.mode&&e.cancelable)e.preventDefault()},{passive:false});
+const letGo=keep=>{
+  if(!pr)return;const p=pr;pr=null;clearTimeout(p.timer);if(!p.mode)return;noClick(p.touch?80:0);
+  if(p.mode=='held')return;
+  const end=()=>{p.g?.remove();p.t.classList.remove('sw');p.t.style.transform=''};
+  if(p.mode=='swipe'){
+    const [g,id]=p.t.dataset.k.split(/:(.*)/s),left=keep&&p.go<0;p.t.style.transition='transform .14s';p.t.style.transform=left?'translateX(-100%)':'';
+    return setTimeout(()=>{end();p.t.style.transition='';if(keep&&p.go)left?DO.del('',{g,id}):paid(id)},140);
+  }
+  end();document.body.classList.remove('moving');near();$$('.from').forEach(x=>x.classList.remove('from'));if(!keep||!p.on)return;
+  if(p.kind=='card'){const l=[...cards()],a=l.indexOf(p.t.parentNode.dataset.card),b=l.indexOf(p.on.dataset.card);[l[a],l[b]]=[l[b],l[a]];look.cards=l;keepLook();return render()}
+  const [g,id]=p.t.dataset.k.split(/:(.*)/s),D=C.at(S.doc,S.key,+p.on.dataset.o);let r;
+  edit(m=>{r=m[g].find(r=>r.id==id);r.d=D.getDate();if(r.f=='yearly')r.m=D.getMonth()+1});render();
+  toast(L`${nm(r)||L('The row')}: now on ${short(D)}.`,true);
+};
+addEventListener('pointerup',e=>{if(e.pointerId==pr?.id)letGo(true)});addEventListener('pointercancel',e=>{if(e.pointerId==pr?.id)letGo(false)});
+addEventListener('keydown',e=>{if(e.key=='Escape'&&pr?.mode){e.preventDefault();letGo(false)}});
 
 /* ---- priority: drag a row to another level ---- */
 let drag='';

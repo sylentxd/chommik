@@ -37,19 +37,22 @@ function detail(g,r){
   if(g=='save'){const x=C.goal(doc(),r.id);if(x.kind=='loan')p.push(x.start?L`${M(C.owed(doc(),r.id),eur0)} left to pay`:L('loan'));else if(x.target)p.push(L`${M(C.saved(doc(),r.id),eur0)} of ${M(x.target,eur0)}`)}
   return `<span class="de">${p.map(x=>`<span>${x}</span>`).join('')}</span>`;
 }
+const grip=(k,c='')=>`<button class="grip ${c}" data-grip ${k} ${c?'tabindex="-1"':''} aria-label="${L('Move')}" title="${L('Drag to move')}">${ic('grip')}</button>`;
 function row(g,r){
   const k=`data-g="${g}" data-id="${r.id}"`,b=g=='bills',day=(g=='in'||b)&&r.f!='weekly',tick=b&&!(r.f=='yearly'&&r.m&&C.due(doc(),S.key,{...r,d:r.d||doc().set.pay})==null);
+  // what is needed rarely waits behind "More"; a single thing needs no button
+  const rest=[b?`<label><input type="checkbox" class="tick" ${k} data-p="chg" ${r.chg?'checked':''}>${L('amount changes')}</label>${r.f=='weekly'?'':`<label><input type="checkbox" class="tick" ${k} data-p="auto" ${r.auto?'checked':''}>${L('pays itself')}</label>`}`:'',
+    (b||g=='spend')&&people().length?`<label>${L('paid by')} <select ${k} data-p="by"><option value="">${L('shared money')}</option>${people().map(n=>`<option value="${esc(n)}" ${r.by==n?'selected':''}>${who(n,L('me'))}</option>`).join('')}</select></label>`:'',
+    g=='save'?`<select data-goal="${r.id}" data-gp="kind" aria-label="${L('What it is')}">${opts(KINDS,C.goal(doc(),r.id).kind)}</select>`:'',
+    `<button class="lnk" data-item="${g}:${r.id}">${ic('year')}${r.log?L`${r.log.length} {0|payment|payments}`:L('Past months')}</button>`].filter(Boolean);
   return `<div class="row" data-k="${g}:${r.id}">${tick?`<input type="checkbox" class="tick" ${k} data-p="paid" ${r.paid?'checked':''} aria-label="${L`${esc(nm(r))} paid`}">`:'<span></span>'}<button class="ri" data-item="${g}:${r.id}" title="${L('See past months')}" aria-label="${esc(nm(r))}: ${L('See past months')}">${icon(g,r)}</button><input class="n" ${k} data-p="n" value="${esc(nm(r))}" maxlength="80" placeholder="${L('Name')}" aria-label="${L('Name')}"><input class="a ${r.est?'est':''}" ${k} data-p="a" inputmode="decimal" value="${num(r.a)}" aria-label="${L('Amount')}">${g=='in'||simple()?'<span class="pm"></span>':pm(g,r)}${detail(g,r)}<span class="op">${
     g=='spend'?`<label>${L('Limit')} <input class="sm num" ${k} data-p="l" value="${r.l||''}" inputmode="decimal"></label>`:`<select ${k} data-p="f" aria-label="${L('How often')}">${Object.keys(PER).map(f=>`<option value="${f}" ${f==r.f?'selected':''}>${L(f)}</option>`).join('')}</select>`}${
     day?`<label>${L('day')} <input class="sm num" ${k} data-p="d" value="${r.d||''}" inputmode="numeric"></label>`:''}${
     day&&r.f=='yearly'?`<select ${k} data-p="m" aria-label="${L('Month it is due')}">${MN.map((n,i)=>`<option value="${i+1}" ${r.m==i+1?'selected':''}>${M3[i]}</option>`).join('')}</select>`:''}${
-    b?`<label><input type="checkbox" class="tick" ${k} data-p="chg" ${r.chg?'checked':''}>${L('amount changes')}</label>${r.f=='weekly'?'':`<label><input type="checkbox" class="tick" ${k} data-p="auto" ${r.auto?'checked':''}>${L('pays itself')}</label>`}`:''}${
-    (b||g=='spend')&&people().length?`<label>${L('paid by')} <select ${k} data-p="by"><option value="">${L('shared money')}</option>${people().map(n=>`<option value="${esc(n)}" ${r.by==n?'selected':''}>${who(n,L('me'))}</option>`).join('')}</select></label>`:''}${
-    g=='save'?`<select data-goal="${r.id}" data-gp="kind" aria-label="${L('What it is')}">${opts(KINDS,C.goal(doc(),r.id).kind)}</select>`:''
-  }<button class="lnk" data-item="${g}:${r.id}">${ic('year')}${r.log?L`${r.log.length} {0|payment|payments}`:L('Past months')}</button><span class="mv"><button data-move="-1" ${k} aria-label="${L('Move up')}" title="${L('Move up (Alt and arrow up)')}">${ic('up')}</button><button data-move="1" ${k} aria-label="${L('Move down')}" title="${L('Move down (Alt and arrow down)')}">${ic('down')}</button><button data-del ${k} aria-label="${L('Remove row')}" title="${L('Remove')}">${ic('trash')}</button></span></span></div>`;
+    rest.length<2?rest[0]:`${S.om==g+':'+r.id?rest.join(''):''}<button class="lnk om" data-om ${k} aria-expanded="${S.om==g+':'+r.id}">${S.om==g+':'+r.id?L('Less'):L('More')}</button>`}<span class="mv">${grip(k)}<button data-del ${k} aria-label="${L('Remove row')}" title="${L('Remove')}">${ic('trash')}</button></span></span>${grip(k,'side')}</div>`;
 }
 export const shut=g=>!hint()&&(look.fold?.[g]??g!='spend');
-const sec=g=>`<section class="${shut(g)?'shut':''}"><div class="gh">${ic(g)}<h2>${T[g]}<span class="chev">${ic('p3')}</span></h2><button class="fold" data-fold="${g}" aria-expanded="${!shut(g)}" aria-label="${T[g]}"></button>${M(sum(mon(),g))}</div>${mon()[g].map(r=>row(g,r)).join('')}<button class="add" data-add="${g}">${ic('plus')}${L('Add a row')}</button></section>`;
+const sec=(g,drag)=>`<section class="${shut(g)?'shut':''}" data-card="${g}"><div class="gh" ${drag?`title="${L('Drag to another card to swap them')}"`:''}>${drag?`<span class="grip side">${ic('grip')}</span>`:''}${ic(g)}<h2>${T[g]}<span class="chev">${ic('p3')}</span></h2><button class="fold" data-fold="${g}" aria-expanded="${!shut(g)}" aria-label="${T[g]}"></button>${M(sum(mon(),g))}</div>${mon()[g].map(r=>row(g,r)).join('')}<button class="add" data-add="${g}">${ic('plus')}${L('Add a row')}</button></section>`;
 
 /* ---- frame ---- */
 export const NAV=[['month',L('Month')],['year',L('Year')],['goals',L('Goals')],['ahead',L('Ahead')],['whatif',L('What if')],['subs',L('Subscriptions')]];
@@ -113,7 +116,9 @@ function free(){
 const split=()=>[[L('Needs'),'need',50],[L('Wants'),'want',30],[L('Savings'),'save',20]].map(([n,k,t])=>{const p=C.share(doc(),mon(),k);return `<div class="sp"><div><span>${n}</span><span><span class="num">${Math.round(p)}%</span> <span class="dim">${L`aim ${t}%`}</span></span></div>${track(p,0,t)}</div>`}).join('');
 
 /* ---- month: the four views ---- */
-const list=()=>`<div class="two"><div>${sec('in')}${sec('bills')}</div><div>${sec('spend')}${sec('save')}</div></div>`;
+// the four cards, in the order picked on this device
+export const cards=()=>look.cards?.length==4&&GROUPS.every(g=>look.cards.includes(g))?look.cards:GROUPS;
+const list=()=>{const [a,b,c,d]=cards().map(g=>sec(g,true));return `<div class="two"><div>${a}${b}</div><div>${c}${d}</div></div>`};
 function prio(){
   let rest=sum(mon(),'in'),cut=false;const all=['bills','spend','save'].flatMap(g=>mon()[g].map(r=>({r,g})));
   return `<div class="sheet prio"><div class="ph0"><span></span><span>${L`Your ${M(rest)} goes from top to bottom`}</span><span></span><span>${L('Amount')}</span><span>${L('Left after')}</span></div>${[1,2,3].map(p=>{const l=all.filter(x=>lvl(x.r)==p);return `<section data-drop="${p}"><div class="gh"><span class="pm p${p}">${ic('p'+p)}</span><h2>${PR[p][0]} <small>${PR[p][1]}</small></h2><span></span>${M(l.reduce((t,x)=>t+per(x.r),0))}<span></span></div>${l.map(({r,g})=>{rest-=per(r);const out=rest<-.004,line=out&&!cut?(cut=true,`<div class="ends">${L('Your money ends here')}</div>`):'',o=g=='bills'?C.due(doc(),S.key,r):null;return line+`<div class="pr ${out?'out':''}" draggable="true" data-k="${g}:${r.id}">${pm(g,r)}<button class="nm" data-row="${g}:${r.id}">${esc(nm(r))||L('No name')}</button><span class="dim">${r.paid?L('Paid'):o!=null?L`Due ${dateOf(doc(),S.key,r.d)}`:g=='save'?(C.goal(doc(),r.id).kind=='loan'?L('Loan'):L('Savings')):T[g]}</span>${M(per(r))}<span class="af">${out?L('not covered'):M(rest)}</span></div>`}).join('')||`<p class="dim none">${L('Drag a row here')}</p>`}</section>`}).join('')}</div>`;
@@ -122,7 +127,7 @@ function cal(){
   const k=S.key,n=C.dim(doc(),k),t=C.tod(doc(),k),lead=(C.start(doc(),k).getDay()+6)%7,cells=Math.ceil((lead+n)/7)*7;
   const it=['in','bills'].flatMap(g=>mon()[g].map(r=>({r,g,o:C.due(doc(),k,r)}))).filter(x=>x.o!=null);let c='';
   for(let i=0;i<cells;i++){const x=i-lead,out=x<0||x>=n,D=C.at(doc(),k,x),d=D.getDate(),now=isCur()&&x==t;
-    c+=`<div class="day ${out?'out':''} ${now?'now':''} ${!out&&x<t?'past':''}"><span>${now?L('Today'):d==1?short(D):d}</span>${out||x>t?'':freeBtn(C.dayAt(doc(),k,x),'fd c',ic('ok'),short(D))}${out?'':it.filter(y=>y.o==x).map(({r,g})=>`<button class="ch ${g} ${r.paid?'pd':''}" data-row="${g}:${r.id}" data-k="${g}:${r.id}" title="${esc(nm(r))}${look.hide?'':', '+esc(eur(r.a))}"><b>${esc(nm(r))||L('No name')}</b>${M(r.a,eur0)}</button>`).join('')}</div>`}
+    c+=`<div class="day ${out?'out':''} ${now?'now':''} ${!out&&x<t?'past':''}" ${out?'':`data-o="${x}"`}><span>${now?L('Today'):d==1?short(D):d}</span>${out||x>t?'':freeBtn(C.dayAt(doc(),k,x),'fd c',ic('ok'),short(D))}${out?'':it.filter(y=>y.o==x).map(({r,g})=>`<button class="ch ${g} ${r.paid?'pd':''}" data-row="${g}:${r.id}" data-k="${g}:${r.id}" title="${esc(nm(r))}${look.hide?'':', '+esc(eur(r.a))}"><b>${esc(nm(r))||L('No name')}</b>${M(r.a,eur0)}</button>`).join('')}</div>`}
   return `<div class="wk">${[...WD.slice(1),WD[0]].map(x=>`<span>${x}</span>`).join('')}</div><div class="cal">${c}</div>`;
 }
 function map(){
@@ -147,7 +152,7 @@ function month(){
   if(simple())look.view='list';
   const v=look.view=VIEWS.some(x=>x[0]==look.view)?look.view:'list',first=Object.keys(doc().months).sort()[0]||cur_(),y=S.key.slice(0,4);
   return `<div class="pane v-${v}"><header><div class="seg"><button class="b" data-mo="-1" ${S.key<=first?'disabled':''} aria-label="${L('Month before')}">${ic('left')}</button><button class="b" data-mo="1" ${S.key>=C.shift(cur_(),12)?'disabled':''} aria-label="${L('Next month')}">${ic('right')}</button></div><h1>${title(S.key)}${y==cur_().slice(0,4)?'':` ${y}`}</h1><span class="when">${range(doc(),S.key)}</span>${simple()?'':`<div class="seg vs push" role="group" aria-label="${L('View')}">${VIEWS.map(([k,i,n])=>`<button class="b ${k==v?'on':''}" data-view="${k}" aria-pressed="${k==v}" aria-label="${n}" title="${n}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`}${find(simple()?'push':'')}${eye()}</header>${note()}${ask()}${VIEWS.find(x=>x[0]==v)[3]()}</div>
-<aside class="${v=='cal'?'nar':''}"><div class="wb">${wallet()}${spentBtn()}</div>${v=='cal'?sec('spend'):`${account_()}<section class="cm"><h2>${L('Coming up')}</h2>${coming()}</section>${owe()}${simple()?'':`${free()}<section class="bs"><h2>${L('Budget split')}</h2>${split()}</section>`}`}</aside>`;
+<aside class="${v=='cal'?'nar':''}"><div class="wb">${wallet()}${spentBtn()}${quick()}</div>${v=='cal'?sec('spend'):`${account_()}<section class="cm"><h2>${L('Coming up')}</h2>${coming()}</section>${owe()}${simple()?'':`${free()}<section class="bs"><h2>${L('Budget split')}</h2>${split()}</section>`}`}</aside>`;
 }
 
 /* ---- a card with one big number ---- */
@@ -202,7 +207,7 @@ function jar(){
 }
 function wish(w){
   const l=C.wishes(doc()),s=C.spare(doc());
-  return `<section class="goal ${w}"><h2>${ic('gift')}${L('Wish list')}</h2><p>${s>0?L`About ${M(s,eur0)} stays free each month. You buy from top to bottom.`:L('Nothing stays free each month right now, so there is no date yet.')}</p>${l.map(({w,n},i)=>{const k=`data-wish="${w.id}"`;return `<div class="ws"><input class="fld" ${k} data-wp="n" value="${esc(w.n)}" maxlength="80" placeholder="${L('What do you want?')}" aria-label="${L('Wish')}"><input class="fld num" ${k} data-wp="a" value="${w.a?num(w.a):''}" placeholder="0" size="8" inputmode="decimal" aria-label="${L('Price')}"><span class="${n==null?'dim':''}">${n===undefined?L('Type the price'):n===null?L('No date yet'):n?`<b>${monthYear(n)}</b>`:`<b>${L('This month')}</b>`}</span><span class="mv"><button class="b" data-wbuy="${w.id}">${L('I bought it')}</button><button data-wup="${w.id}" ${i?'':'disabled'} aria-label="${L('Move up')}" title="${L('Buy it sooner')}">${ic('up')}</button><button data-wdel="${w.id}" aria-label="${L('Remove')}" title="${L('Remove')}">${ic('trash')}</button></span></div>`}).join('')}<div class="line"><button class="btn" data-wadd>${L('New wish')}</button></div></section>`;
+  return `<section class="goal ${w}"><h2>${ic('gift')}${L('Wish list')}</h2><p>${s>0?L`About ${M(s,eur0)} stays free each month. You buy from top to bottom.`:L('Nothing stays free each month right now, so there is no date yet.')}</p>${l.map(({w,n},i)=>{const k=`data-wish="${w.id}"`;return `<div class="ws" data-w="${w.id}"><input class="fld" ${k} data-wp="n" value="${esc(w.n)}" maxlength="80" placeholder="${L('What do you want?')}" aria-label="${L('Wish')}"><input class="fld num" ${k} data-wp="a" value="${w.a?num(w.a):''}" placeholder="0" size="8" inputmode="decimal" aria-label="${L('Price')}"><span class="${n==null?'dim':''}">${n===undefined?L('Type the price'):n===null?L('No date yet'):n?`<b>${monthYear(n)}</b>`:`<b>${L('This month')}</b>`}</span><span class="mv"><button class="b" data-wbuy="${w.id}">${L('I bought it')}</button>${grip(k)}<button data-wdel="${w.id}" aria-label="${L('Remove')}" title="${L('Remove')}">${ic('trash')}</button></span></div>`}).join('')}<div class="line"><button class="btn" data-wadd>${L('New wish')}</button></div></section>`;
 }
 
 /* ---- balance ahead ---- */
@@ -336,6 +341,12 @@ const langs=()=>`<div class="seg vs fit" role="group" aria-label="${L('Language'
 
 /* ---- I just spent ---- */
 export const spentBtn=()=>isCur()?`<div class="sbs"><a class="btn sbtn" href="#spent">${ic('plus')}<span>${L('I just spent')}</span></a><button class="btn scanb" data-scan aria-label="${L('Scan a receipt')}" title="${L('Scan a receipt')}">${ic('scan')}</button></div>`:'';
+// one line: "lidl 24"
+export function quickOut(){
+  const q=S.quick?.trim()?C.quick(doc(),S.quick):null;if(!q?.a)return '';const to=mon().spend.find(r=>r.id==q.to);
+  return `<button class="btn" data-qadd title="${to?L('Add'):L('Pick where it goes')}">${to?`${icon('spend',to)}<span>${esc(nm(to))||L('No name')}</span>`:`${ic('plus')}<span>${L('Where to?')}</span>`}${M(q.a)}</button>`;
+}
+const quick=()=>isCur()?`<div class="qk"><input class="fld" data-quick value="${esc(S.quick||'')}" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${L('Or type: lidl 24')}" aria-label="${L('What you bought and how much it was')}"><div id="qo">${quickOut()}</div></div>`:'';
 // what the receipt reader is doing, or what it found
 export const scanBox=s=>!s.scan?`<button class="scan" data-scan>${ic('scan')}<span><b>${L('Scan a receipt')}</b><small>${L('Chommik fills in the rest')}</small></span></button>`:s.scan=='busy'?`<div class="scan busy" role="status"><span><b>${L('Reading the receipt…')}</b><small>${L('The picture stays on this device.')}</small><span class="track"><i style="width:${Math.round((s.done||0)*100)}%"></i></span></span></div>`:`<div class="scan ${s.scan}" role="status">${s.thumb?`<img src="${s.thumb}" alt="">`:ic('scan')}<span><b>${s.scan=='ok'?L('Got it. Is it right?'):s.fx?L`This receipt is in ${s.fx[1]}, not in ${sign()}.`:s.scan=='maybe'?L('Check the amount, please.'):L('I can’t read this one.')}</b><small>${s.scan=='no'?L('Type it in, or try a sharper photo.'):s.fx?L`It says ${s.fx[0]}. Type how much that is in ${sign()}.`:L('Read from your receipt')}</small></span><button class="b" data-scan>${L('Another photo')}</button></div>`;
 // under “What was it?”: names from before, and one button when Chommik knows the place

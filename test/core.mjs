@@ -161,4 +161,7 @@ C.clock.now=()=>new Date(2026,11,28,12);d=mk({in:[{id:'w',n:'Pay',a:250,f:'weekl
 C.clock.now=()=>new Date(2026,11,28,12);d=mk({in:[{id:'n',n:'Pay',a:900,f:'monthly'}]});C.setBal(d,100);eq(C.inAccount(d),100);C.clock.now=()=>new Date(2027,0,12,12);d.months['2027-01']=C.copyMonth(d,'2027-01');eq([C.inAccount(d),C.canSpend(d,'2027-01')],[1000,900]);
 C.clock.now=ck;
 const {parse}=await import('../site/js/receipt.js'),cur=x=>parse(x,'2026-12-28').cur;eq([cur('CELKEM 376,00 Kč'),cur('SPOLU EUR 9,03'),cur('SUMA PLN 15,97'),cur('Total CHF 54.50\n1x CHF 5.00\n1x CHF 6\nEntspricht in Euro 36.33 EUR'),cur('SUMA 15,50'),cur('ZĽAVA 1,00\nSPOLU 5,00')],['CZK','EUR','PLN','CHF','','']);}
+// one line: "lidl 24"
+{const d=C.emptyDoc('EUR',1);d.months['2026-12']={...C.emptyMonth(),bills:[{id:'sp',n:'Spotify',a:12,f:'monthly'}],spend:[{id:'food',n:'Food',a:0,f:'monthly'},{id:'fun',n:'Fun',a:0,f:'monthly'}]};
+for(const [s,a,n,to] of [['lidl 24',24,'Lidl','food'],['24 lidl',24,'Lidl','food'],['lidl 24,50 €',24.5,'Lidl','food'],['lidl 12+3.5',15.5,'Lidl','food'],['€12 steam',12,'Steam','fun'],['food 30',30,'','food'],['3 pizzas 21',21,'3 pizzas',''],['spotify 12',12,'Spotify',''],['qwerty 5',5,'Qwerty',''],['24',24,'',''],['lidl',0,'Lidl','food']])eq(C.quick(d,s),{a,n,to},s)}
 console.log('core: all good');
