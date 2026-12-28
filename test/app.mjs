@@ -115,6 +115,16 @@ try{
   await A.go('whatif');const w0=await A.text('aside .top strong');await A.click('.wi:has([aria-label="Keep Netflix"]) .tick');ok('what if: without Netflix',await A.text('aside section:nth-child(2) b'),'€168 more in a year.');await A.pic('09-whatif');ok('what if changes nothing real',(await A.doc()).months['2026-12'].bills.length,6);await A.click('text=Start again');ok('start again',await A.text('aside .top strong'),w0);
   await A.go('subs');ok('subscriptions found',await A.ev(`document.querySelectorAll('tbody tr').length`),2);await A.pic('10-subs');
 
+  // type my balance: what is missing gets a place
+  await A.go('month');const s0=await A.doc(),fun0=s0.months['2026-12'].spend.find(r=>r.n=='Fun').a,b0=await A.ev(`import('./js/core.js').then(C=>C.inAccount(JSON.parse(localStorage.chomik)))`),nowIn=()=>A.ev(`import('./js/core.js').then(C=>C.inAccount(JSON.parse(localStorage.chomik)))`);
+  await A.click('[data-baledit]');await A.set('.acct [data-bal]',String(b0-30));await A.until(`document.querySelector('[data-gap]')`);const funId=s0.months['2026-12'].spend.find(r=>r.n=='Fun').id;
+  await A.ev(`{const e=document.querySelector('[data-gap]');e.value='19.99';e.dispatchEvent(new Event('input',{bubbles:true}));const n=document.querySelector('[data-gapn]');n.value='Hades II';n.dispatchEvent(new Event('input',{bubbles:true}))}`);await A.click(`[data-gapto="to:${funId}"]`);ok('balance: the rest is still missing',await A.text('#win h1'),'€10.01 is missing');await A.pic('09b-missing');
+  await A.click('[data-gapto=dunno]');await zz(300);const s1=(await A.doc()).months['2026-12'].spend;ok('balance: it went to Fun',Math.round((s1.find(r=>r.n=='Fun').a-fun0)*100),1999);ok('balance: the rest is spent too',s1.at(-1).n+s1.at(-1).a,'Not sure10.01');ok('balance: nothing counted twice',await nowIn(),b0-30);ok('payment: the note is kept',s1.find(r=>r.n=='Fun').log.at(-1).n,'Hades II');
+  await A.click('[data-search]');await A.ev(`{const e=document.querySelector('#sq');e.value='hades';e.dispatchEvent(new Event('input',{bubbles:true}))}`);ok('payment: search finds the note',/Hades II.*Fun.*19.99/.test(await A.text('.hit')));await A.click('.hit');await A.until(`document.querySelector('[data-lognote]')`);await A.set('[data-lognote]','Hades 2');await zz(200);ok('payment: the note can change',(await A.doc()).months['2026-12'].spend.find(r=>r.n=='Fun').log.at(-1).n,'Hades 2');await A.go('month');
+  await A.ev(`(async()=>{const s=await import('./js/ui.js');s.setDoc(${JSON.stringify(s0)});})()`);await A.load();
+  // ready-made names follow the language, typed ones stay
+  await A.ev(`localStorage['chomik-look']=JSON.stringify({...JSON.parse(localStorage['chomik-look']||'{}'),lang:'sk'})`);await A.load();ok('names follow the language',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].some(x=>x.value=='Jedlo')`));await A.ev(`localStorage['chomik-look']=JSON.stringify({...JSON.parse(localStorage['chomik-look']),lang:'en'})`);await A.load();
+
   // recap
   await A.go('month');const l0=await A.text('.wa strong');await A.click('.note a');await zz(400);await A.pic('11-recap');
   const lNov=await A.text('#win .big');await A.click('#win input[value=carry]');await A.click('text=Done');await A.click('text=Go to December');

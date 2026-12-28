@@ -4,7 +4,7 @@ import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,kee
 import {PAGES,WINS,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
-import {L,lang,title,M3} from './lang.js';
+import {L,lang,title,M3,nm,short,day as dayOf} from './lang.js';
 import {wrap} from './anim.js';
 
 const app=$('#app'),win=$('#win'),dlg=$('#find'),menu=$('#menu');
@@ -13,13 +13,13 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
   if(PAGES[h])page=h;else if(!WINS[h])page='month';
   if(h=='spent'&&!S.spent)S.spent=fresh();
-  const w=WINS[h]&&(S.doc||h=='account'||h=='join')&&(h!='item'||S.item)&&(h!='invite'||sync.acc)?h:'';
+  const w=WINS[h]&&(S.doc||h=='account'||h=='join')&&(h!='item'||S.item)&&(h!='gap'||S.gap)&&(h!='invite'||sync.acc)?h:'';
   document.body.classList.toggle('start',!S.doc);
   if(!S.doc){if(S.setup)app.innerHTML=setup();else if(!app.querySelector('.wel')||app.querySelector('.su'))app.innerHTML=welcome()}
   else{
@@ -60,7 +60,7 @@ addEventListener('change',e=>{
       else if(d.p=='d')r.d=t.value.trim()?day(t.value,31):undefined;
       else if(d.p=='m')r.m=+t.value;
       else if(d.p=='by')r.by=t.value||undefined;
-      else if(d.p=='n')r.n=t.value.trim();
+      else if(d.p=='n'){r.n=t.value.trim();r.own=true}
       else if(d.p=='f'){r.f=t.value;if(r.f=='yearly'){r.d??=doc.set.pay;r.m??=C.at(doc,S.key,C.ord(doc,S.key,r.d)).getMonth()+1}}
     });
   }
@@ -80,7 +80,15 @@ addEventListener('change',e=>{
   }
   else if(d.wish)edit((m,doc)=>{const w=doc.wish.find(w=>w.id==d.wish);if(d.wp=='a')w.a=C.parse(t.value);else w.n=t.value.trim()});
   else if(d.bk){const p=S.bank[d.bk],s=C.shop(p.n);for(const x of S.bank)if(x==p||s&&!x.to&&C.shop(x.n)==s&&x.a>0==p.a>0)x.to=t.value}
-  else if('bal'in d){const v=t.value.trim();edit((m,doc)=>{if(v)C.setBal(doc,C.parse(v)*(/^\D*[-−]/.test(v)?-1:1));else doc.set.bal=undefined});S.balEdit=false}
+  else if('bal'in d){
+    // counted from an earlier balance: what is missing went somewhere, so ask
+    const v=t.value.trim(),bal=C.parse(v)*(/^\D*[-−]/.test(v)?-1:1),was=S.doc.set.bal?.o!=null?C.inAccount(S.doc):null;
+    edit((m,doc)=>{if(v)C.setBal(doc,bal);else doc.set.bal=undefined});S.balEdit=false;
+    if(v&&was!=null){const l=C.cents(was-bal);if(l){S.key=cur_();S.gap={bal,left:l};go('gap')}else toast(L('It is right. Nothing is missing.'))}
+  }
+  else if(d.lognote){const id=S.item?.id;edit(m=>{const e=m.spend.find(r=>r.id==id)?.log?.find(e=>e.id==d.lognote);if(e){const v=t.value.trim();if(v)e.n=v;else delete e.n}})}
+  else if('gapn'in d){if(S.gap)S.gap.n=t.value;return}
+  else if('gap'in d){if(S.gap)S.gap.a=t.value;return}
   else if(d.wa)S.what.a[d.wa]=C.parse(t.value);
   else if(d.off)S.what.off[d.off]=!t.checked;
   else if('more'in d)S.what.more=C.parse(t.value);
@@ -92,6 +100,8 @@ addEventListener('input',e=>{
   const d=e.target.dataset,v=e.target.value;
   if(e.target.id=='sq')hits();
   if(d.su&&d.su!='cur'&&d.su!='pay'&&S.setup){S.setup[d.su]=v;keepSetup()}
+  if('gapn'in d&&S.gap)S.gap.n=v;
+  if('gap'in d&&S.gap){S.gap.a=v;e.target.closest('.amt').classList.remove('bad')}
   if(d.sp&&d.sp!='d'&&S.spent){S.spent[d.sp]=v;e.target.closest('.amt')?.classList.remove('bad')}
 });
 /* ---- I just spent ---- */
@@ -100,7 +110,7 @@ function addSpent(to){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);
   if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
   S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});r.n||=L('Something else')});S.spent=null;S.key=cur_();go('month');
-  toast(L`${eur(a)} added to ${r.n||L('Something else')}. ${eur(C.left(mon()))} left to spend.`,true);
+  toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.left(mon()))} left to spend.`,true);
 }
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
 /* ---- setup ---- */
@@ -127,7 +137,7 @@ const setP=(g,id,p)=>{edit(m=>{m[g].find(r=>r.id==id).p=p});render()};
 /* ---- clicks ---- */
 const DO={
   add:v=>{const id=add(v,mon()[v].length);render();focusRow(v,id,'n')},
-  del:(_,d)=>{const r=rowOf(d.g,d.id);if(!r)return;edit(m=>{m[d.g]=m[d.g].filter(x=>x.id!=d.id)});document.activeElement.blur();render();toast(L`${r.n||L('The row')} is gone.`,true)},
+  del:(_,d)=>{const r=rowOf(d.g,d.id);if(!r)return;edit(m=>{m[d.g]=m[d.g].filter(x=>x.id!=d.id)});document.activeElement.blur();render();toast(L`${nm(r)||L('The row')} is gone.`,true)},
   move:(v,d)=>move(d.g,d.id,+v),
   undo:()=>back(true),
   hide:()=>{look.hide=!look.hide;keepLook();render()},
@@ -166,6 +176,16 @@ const DO={
     // where the clock is set tells more than the language: many people keep an English browser
     const z=Intl.DateTimeFormat().resolvedOptions().timeZone||'',cur=z=='Europe/Prague'?'CZK':z=='Europe/Warsaw'?'PLN':z=='Europe/London'?'GBP':/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Montreal)/.test(z)?'CAD':/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Detroit|Anchorage|Boise|Indiana)|Pacific\/Honolulu)/.test(z)?'USD':{cs:'CZK',pl:'PLN'}[lang]||'EUR';
     S.setup={step:0,cur,pay:1,inc:'',bal:'',picks:[0,6,7,8]};keepSetup();render();
+  },
+  balok:()=>{S.balEdit=false;later()},
+  gapto:v=>{
+    const g=S.gap;if(!g)return;const t=Math.abs(g.left),[k,id]=v.split(/:(.*)/s),done=s=>{S.gap=null;go(page);toast(s,k!='skip')};
+    if(k=='skip')return done(L('The balance is fixed.'));
+    const bill=k=='bill'?mon().bills.find(r=>r.id==id):null,a=bill?bill.a:k=='more'?t:Math.min(t,C.parse(g.a??String(t)));
+    if(!a){const f=$('[data-gap]',win);f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
+    const note=(g.n||'').trim();if(k!='save')edit((m,doc)=>C.found(doc,k=='bill'?{bill:id}:k=='more'?{more:true,a,n:L('Extra money')}:k=='dunno'?{note,to:mon().spend.find(r=>nm(r)==L('Not sure'))?.id||'new',a,n:L('Not sure')}:{note,to:id,a},g.bal));
+    const rest=C.cents(t-a);if(k=='more'||rest<.005)return done(L`All sorted. ${eur(C.left(mon()))} left to spend.`);
+    S.gap={bal:g.bal,left:rest};render();toast(L`${eur(rest)} is still missing.`);
   },
   baledit:()=>{S.balEdit=true;render();const f=$('.acct [data-bal]');f?.focus();f?.select()},
   sugo:v=>{const s=S.setup;s.step+=+v;if(s.step>3)return begin(s);keepSetup();render();if(s.step==1)$('[data-su=inc]')?.focus()},
@@ -213,7 +233,7 @@ addEventListener('beforeprint',()=>{$('#paper').innerHTML=paper()});
 dlg.addEventListener('click',e=>{if(e.target==dlg)dlg.close()});
 addEventListener('hashchange',()=>{
   if(takeJoin())return;
-  if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;
+  if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;if(hash()!='gap')S.gap=null;
   if(hash()!='account'){if(hash()!='invite')S.invite=false;S.err='';S.code='';if(S.ask){S.ask=false}}
   render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();const f=after;after=null;f?.();
 });
@@ -244,13 +264,18 @@ addEventListener('keydown',e=>{
 });
 
 /* ---- search ---- */
-const find=()=>{if(!S.doc)return;dlg.innerHTML=`<div class="sb">${ic('search')}<input id="sq" placeholder="${L('Find any row, in any month')}" aria-label="${L('Search')}"></div><div id="hits"></div>`;if(!dlg.open)dlg.showModal();hits()};
+const find=()=>{if(!S.doc)return;dlg.innerHTML=`<div class="sb">${ic('search')}<input id="sq" placeholder="${L('Find a row or a payment, in any month')}" aria-label="${L('Search')}"></div><div id="hits"></div>`;if(!dlg.open)dlg.showModal();hits()};
 function hits(){
   const v=$('#sq').value.trim().toLowerCase();if(!v){$('#hits').innerHTML=`<p class="dim" style="padding:12px 18px">${L('Type a name, like “food”.')}</p>`;return}
-  const l=Object.keys({...S.doc.months,[cur_()]:1}).sort().reverse().flatMap(k=>C.GROUPS.flatMap(g=>C.monthAt(S.doc,k)[g].filter(r=>r.n.toLowerCase().includes(v)).map(r=>({k,g,r})))).slice(0,60);
-  $('#hits').innerHTML=l.length?l.map(({k,g,r})=>`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(r.n)}</span><span class="dim">${L(C.T[g])}</span>${M(r.a)}<span class="dim">${M3[+k.slice(5)-1]}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>${L`Nothing called “${esc(v)}”`}</b>${L('Check the spelling, or try a shorter word.')}</span></div>`;
+  const l=Object.keys({...S.doc.months,[cur_()]:1}).sort().reverse().flatMap(k=>C.GROUPS.flatMap(g=>C.monthAt(S.doc,k)[g].filter(r=>nm(r).toLowerCase().includes(v)).map(r=>({k,g,r}))));
+  // single payments, by what was typed with them
+  const pay=Object.keys(S.doc.months).flatMap(k=>S.doc.months[k].spend.flatMap(r=>(r.log||[]).filter(e=>e.n?.toLowerCase().includes(v)).map(e=>({k,g:'spend',r,e})))).sort((a,b)=>a.e.d<b.e.d?1:-1);
+  l.unshift(...pay);l.splice(60);
+  $('#hits').innerHTML=l.length?l.map(({k,g,r,e})=>e?`<button class="hit" data-hitp="${k}|${r.id}"><span>${esc(e.n)}</span><span class="dim">${esc(nm(r))}</span>${M(e.a)}<span class="dim">${short(dayOf(e.d))}${k.slice(0,4)==cur_().slice(0,4)?'':' '+e.d.slice(0,4)}</span></button>`:`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(nm(r))}</span><span class="dim">${L(C.T[g])}</span>${M(r.a)}<span class="dim">${M3[+k.slice(5)-1]}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>${L`Nothing called “${esc(v)}”`}</b>${L('Check the spelling, or try a shorter word.')}</span></div>`;
 }
 DO.hit=v=>{const [k,g,id]=v.split('|');dlg.close();S.key=k;look.view='list';if((hash()||'month')=='month'){render();focusRow(g,id)}else{after=()=>focusRow(g,id);go('month')}};
+
+DO.hitp=v=>{const [k,id]=v.split('|');dlg.close();S.key=k;S.item={g:'spend',id};go('item')};
 
 /* ---- files ---- */
 const give=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
@@ -307,7 +332,7 @@ async function remind(){
   // the days before payday also look into the next month
   for(const [key,off] of [[k,0],[C.shift(k,1),C.dim(S.doc,k)]])for(const r of C.monthAt(S.doc,key).bills){
     const o=C.due(S.doc,key,r),n=o==null?-1:o+off-t,id=key+r.id;if(r.paid||n<0||n>s.early||told[id])continue;
-    told[id]=1;const text=n==0?L`${r.n||L('A bill')} is due today`:n==1?L`${r.n||L('A bill')} is due tomorrow`:L`${r.n||L('A bill')} is due in ${n} {1|day|days}`,o2={body:look.hide?'':eur(r.a),icon:'img/icon-192.png',tag:id};
+    told[id]=1;const text=n==0?L`${nm(r)||L('A bill')} is due today`:n==1?L`${nm(r)||L('A bill')} is due tomorrow`:L`${nm(r)||L('A bill')} is due in ${n} {1|day|days}`,o2={body:look.hide?'':eur(r.a),icon:'img/icon-192.png',tag:id};
     try{reg?reg.showNotification(text,o2):new Notification(text,o2)}catch{}
   }
   for(const id in told)if(id.slice(0,7)<C.shift(k,-1))delete told[id];

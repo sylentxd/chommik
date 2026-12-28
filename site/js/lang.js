@@ -14,6 +14,10 @@ export function L(s,...v){
   const k=s.raw?s.reduce((a,x,i)=>a+`{${i-1}}`+x):s;
   return ((at>=0&&WORDS[k]?.[at])||k).replace(/\{(\d)(?:\|([^}]*))?\}/g,(_,i,f)=>f?form(v[i],f.split('|')):v[i]);
 }
+// Chommik's own row names (Salary, Food…) follow the language; a name somebody typed (own) stays as it is
+const READY={};for(const k of ['Salary','Rent','Electricity','Internet','Phone','Insurance','Subscriptions','Food','Transport','Fun','Clothes','Health','Kids','Pets','Savings','Rainy day fund','Something else','Extra money','Not sure'])for(const n of [k,...(WORDS[k]||[])])READY[n]??=k;
+export const ready=n=>Object.hasOwn(READY,n)?L(READY[n]):n;
+export const nm=r=>r.own?r.n:/^left-\d{4}-\d\d$/.test(r.id)?(r.p?L`Short from ${title(r.id.slice(5))}`:L`Left from ${title(r.id.slice(5))}`):ready(r.n);
 /* ---- days and months ---- */
 const f=o=>new Intl.DateTimeFormat(locale,o),up=s=>s[0].toUpperCase()+s.slice(1),long=f({month:'long'}),dm=f({day:'numeric',month:'long'}),ds=f({day:'numeric',month:'short'});
 export const MN=C.MN.map((_,i)=>up(long.format(new Date(2026,i,1))));

@@ -36,6 +36,7 @@ export function clean(d){
       if(!r||typeof r!='object')continue;
       const id=ID.test(r.id)&&!ids.has(r.id)?r.id:uid();ids.add(id);
       const x={id,n:String(r.n??'').slice(0,80),a:amount(r.a),f:Object.hasOwn(PER,r.f)?r.f:'monthly'};
+      if(r.own===true)x.own=true;
       if(g!='in')x.p=int(r.p,1,3)||(g=='spend'?3:2);
       if(int(r.d,1,31))x.d=int(r.d,1,31);
       if(int(r.m,1,12))x.m=int(r.m,1,12);
@@ -144,6 +145,14 @@ export function inAccount(doc){
   const k=keyOf(doc,b.at),today=dayBack(0);let come=0;
   for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc)))for(const r of doc.months[x].in){const o=r.id.startsWith('left-')?null:due(doc,x,r);if(o==null)continue;const d=dayAt(doc,x,o);if(d>b.at&&d<=today)come+=r.a}
   return cents(b.a-goneSince(doc,k,b.at)+b.o+come);
+}
+// money that went (or came) without being typed in. The typed balance has it already, so it is set again after
+export function found(doc,{bill,to,a,n,more,note=''},bal){
+  const m=doc.months[curKey(doc)];
+  if(bill)m.bills.find(r=>r.id==bill).paid=true;
+  else if(more)m.in.push({id:uid(),n,a:cents(a),f:'once'});
+  else{const r=spent(doc,{to,a,d:dayBack(0),n:note});if(to=='new')r.n=n}
+  setBal(doc,bal);
 }
 // payments from the bank that are older than the typed balance are in it already
 export function addBankTo(doc,list){
