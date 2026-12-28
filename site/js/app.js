@@ -13,7 +13,7 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
@@ -65,7 +65,7 @@ addEventListener('change',e=>{
     });
   }
   else if(d.goal){
-    const v=C.parse(t.value),id=d.goal,at=cur_();
+    const v=C.parse(t.value),id=d.goal,at=cur_();if(page=='goals')S.ge=id;
     if(!S.doc.months[S.key]?.save.some(r=>r.id==id)&&page=='goals')S.key=cur_();
     goalEdit(id,d.gp=='kind'?{kind:t.value,...(t.value=='loan'?{start:0,at}:{})}:d.gp=='owed'||d.gp=='saved'?{start:v,at}:{[d.gp]:d.gp=='rate'?Math.min(v,200):v});
     if(d.gp=='kind'&&t.value=='loan'){const r=S.doc.months[S.key].save.find(r=>r.id==id);if(r.p!=1){r.p=1;save()}}
@@ -140,6 +140,7 @@ const DO={
   pr:v=>{const [g,id]=v.split(':');setP(g,id,(rowOf(g,id).p||3)%3+1);$(`[data-pr="${v}"]`)?.focus()},
   sub:(v,d)=>{S.key=cur_();edit(m=>{m.bills.find(r=>r.id==d.id).sub=v=='1'});render()},
   newgoal:v=>{S.key=cur_();const id=add('save',mon().save.length,v=='rain'?{n:L('Rainy day fund'),p:2}:v=='loan'?{p:1}:{},v);after=()=>focusRow('save',id,v=='rain'?'a':'n');go('month')},
+  gedit:v=>{S.ge=S.ge==v?'':v;render();if(S.ge)$(`.gc [data-goal="${CSS.escape(v)}"]`)?.focus()},
   wreset:()=>{S.what={off:{},a:{},more:0};render()},
   shut:()=>{S.bank=null;go(page)},
   fold:v=>{(look.fold??={})[v]=!shut(v);keepLook();render()},

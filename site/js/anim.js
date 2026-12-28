@@ -3,12 +3,14 @@ import {S,look as eye,mon,cur_,$,$$,eur,eur0} from './ui.js';
 import {sum,parse,due} from './core.js';
 const still=matchMedia('(prefers-reduced-motion: reduce)'),EASE='cubic-bezier(.2,.8,.2,1)',win=$('#win');
 const go=(el,frames,o)=>el&&!still.matches&&el.animate(frames,{easing:EASE,...o});
-const NUMS='.wa .m,aside .top .m,.pane .gh .m,.lf .m,.sp .num',BARS='.pane .track i,aside .track i';
+const NUMS='.wa .m,.acct strong .m,.cg>.hero .m,.cg>.st strong .m,aside .top .m,.pane .gh .m,.lf .m,.sp .num',BARS='.pane .track i,aside .track i';
 const idOf=e=>e.dataset.k,items=()=>$$('.pane [data-k]');
 const box=e=>e.getBoundingClientRect(),unpaid=()=>mon().bills.filter(r=>!r.paid&&due(S.doc,S.key,r)!=null).length;
 function ghost(el,b=box(el)){const c=el.cloneNode(true);for(const x of[c,...c.querySelectorAll('*')])for(const k of Object.keys(x.dataset))delete x.dataset[k];c.classList.add('ghost');c.setAttribute('aria-hidden','true');c.inert=true;c.style.cssText=`left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;document.body.append(c);return c}
 const gone=(c,frames,o)=>{const a=go(c,frames,{fill:'forwards',...o});if(a)a.finished.then(()=>c.remove(),()=>c.remove());else c.remove()};
-const none={paid:{}},snap=()=>S.doc&&S.key?{v:eye.view,mo:S.key,doc:S.doc,p:location.hash,inc:sum(mon(),'in'),un:unpaid(),paid:Object.fromEntries(mon().bills.map(r=>[r.id,!!r.paid])),win:win.open}:none;
+// a window lies on top of a page: the page under it stays the same one
+let under='';const page=()=>{const h=location.hash||'#month';return under=/^#(month|year|goals|ahead|whatif|subs)$/.test(h)?h:under||'#month'};
+const none={paid:{}},snap=()=>S.doc&&S.key?{v:eye.view,mo:S.key,doc:S.doc,p:page(),cheer:!!$('.wl.cheer'),inc:sum(mon(),'in'),un:unpaid(),paid:Object.fromEntries(mon().bills.map(r=>[r.id,!!r.paid])),win:win.open}:none;
 let last=none,press=null;addEventListener('pointerdown',e=>press={x:e.clientX,y:e.clientY},true);
 function roll(el,from){const to=el.textContent,n=s=>parse(s.replace('−',''))*(s.includes('−')?-1:1),a=n(from),b=n(to);if(a==b||still.matches)return;const f=to.includes('%')?x=>Math.round(x)+'%':/[.,]\d\d\D*$/.test(to)?eur:eur0,t0=performance.now();
  const step=t=>{if(!el.isConnected)return;const k=Math.min(1,(t-t0)/420),z=1-(1-k)**3;el.textContent=k<1?f(a+(b-a)*z):to;if(k<1)requestAnimationFrame(step)};el.textContent=f(a);requestAnimationFrame(step);setTimeout(()=>{if(el.isConnected)el.textContent=to},460)}
@@ -35,6 +37,7 @@ export const wrap=draw=>()=>{const render=wrap;const had=!!$('.pane'),nums=$$(NU
   leaving.forEach(c=>{const t=c.querySelector('.tick');t.checked=true;t.classList.add('just');gone(c,[{transform:'none',opacity:1},{transform:'none',opacity:1,offset:.45},{transform:'translateX(70px)',opacity:0}],{duration:620})});
   if(leaving.length)$$('aside .up').forEach(e=>{const o=ups.find(u=>u.k==e.querySelector('.tick').dataset.id),y=o&&o.b.top-box(e).top;if(y)go(e,[{transform:`translateY(${y}px)`},{transform:'none'}],{duration:320,delay:300,fill:'backwards'})});
   if(leaving.length&&was.un&&!now.un&&S.key==cur_())jump()}
+ if(now.cheer&&!was.cheer&&now.mo==was.mo&&now.p==was.p)jump();
  if(now.mo==was.mo&&now.doc==was.doc&&now.inc>was.inc+.004)coin();
  // windows grow out of what was clicked
  if(win.open&&!was.win&&press){const b=box(win);win.style.transformOrigin=`${press.x-b.left}px ${press.y-b.top}px`;go(win,[{transform:'scale(.15)',opacity:0},{transform:'none',opacity:1}],{duration:280})}last=snap()};

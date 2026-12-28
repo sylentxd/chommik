@@ -106,6 +106,7 @@ try{
   await A.go('month');await change(`select[data-goal="${loan}"]`,'loan');await change(`select[data-goal="${rain}"]`,'rain');await A.go('goals');
   await A.set(`[data-goal="${loan}"][data-gp=owed]`,'3200');await A.set(`[data-goal="${loan}"][data-gp=rate]`,'6');await A.set(`[data-goal="${loan}"][data-gp=extra]`,'50');
   ok('loan: extra money helps',/6 months sooner/.test(await A.ev(`document.querySelector('[data-goal="${loan}"]').closest('section').textContent`)));
+  ok('goal: fields stay open while typing',await A.ev(`!!document.querySelector('[data-goal="${loan}"][data-gp=extra]')`),true);await A.click(`[data-gedit="${loan}"]`);ok('goal: Done closes them',await A.ev(`!document.querySelector('[data-goal="${loan}"]')`));await A.click(`[data-gedit="${trip}"]`);ok('goal: Edit opens them',await A.ev(`document.activeElement.dataset.gp`),'target');await A.click(`[data-gedit="${trip}"]`);
   await A.pic('06-goals');
 
   // year, ahead, what if, subscriptions
@@ -155,7 +156,7 @@ try{
   await A.go('settings');await A.click('[data-roomy="1"]');await A.pic('40-settings');await A.go('month');ok('roomy rows',await A.ev(`document.querySelector('.row').offsetHeight>=44`));await A.pic('41-roomy');await A.go('settings');await A.click('[data-roomy=""]');await A.go('month');
   const box=()=>A.ev(`{const b=document.querySelector('.wl').getBoundingClientRect();({x:0,y:0,width:b.width,height:b.height,l:b.left})}`);for(const [i,a] of [['0','1700'],['1','1900'],['2','2400'],['3','4400']]){await A.set(R('in','Salary','a'),a);ok('wallet '+i,await A.ev(`!!document.querySelector('.wa.w${i}')`));await A.pic('42-wallet-'+i)}
   await A.click('nav .more');await A.pic('43-menu');await A.click('[data-theme-sw]');await A.set(R('in','Salary','a'),'2400');await A.pic('44-light');await A.go('goals');await A.pic('44b-light-goals');
-  await A.size(390,844,true);await A.go('month');await A.pic('45-phone-light');await A.click('[data-fold=bills]');ok('phone: a card opens',await A.ev(`!!document.querySelector('.row:has([value=Rent])').offsetParent`));await A.pic('46-phone-open');await A.click('[data-fold=bills]');ok('phone: and closes',await A.ev(`!document.querySelector('.row:has([value=Rent])').offsetParent`));
+  await A.size(390,844,true);await A.go('month');await A.pic('45-phone-light');await A.click('.vb');await A.click('#vm [data-view=prio]');ok('phone: one button for the views',await A.ev(`!!document.querySelector('.v-prio')`));await A.click('.vb');await A.click('#vm [data-view=list]');await A.click('[data-fold=bills]');ok('phone: a card opens',await A.ev(`!!document.querySelector('.row:has([value=Rent])').offsetParent`));await A.pic('46-phone-open');await A.click('[data-fold=bills]');ok('phone: and closes',await A.ev(`!document.querySelector('.row:has([value=Rent])').offsetParent`));
   await A.click('nav .more');await A.click('[data-theme-sw]');await zz(200);await A.ev('document.querySelector("#menu").hidePopover()').catch(()=>{});await A.pic('47-phone');await A.go('goals');await A.ev(`document.querySelector('.jr').scrollIntoView({block:'center'})`);await A.pic('48-phone-goals');
   };
 
