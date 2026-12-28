@@ -1,5 +1,6 @@
 // What every page shares: the budget in memory, saving, undo, and how amounts are written.
 import * as C from './core.js';
+import {L,locale} from './lang.js';
 export const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 export const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
 
@@ -12,7 +13,7 @@ export const keepLook=()=>{try{localStorage.setItem('chomik-look',JSON.stringify
 
 /* ---- amounts ---- */
 const made={};
-const nf=(cur,o)=>made[cur+JSON.stringify(o)]??=new Intl.NumberFormat('en-IE',o);
+const nf=(cur,o)=>made[cur+JSON.stringify(o)]??=new Intl.NumberFormat(locale,o);
 const cur=()=>S.doc?.set.cur||'EUR';
 const money=(v,o)=>{const s=nf(cur(),{style:'currency',currency:cur(),currencyDisplay:'narrowSymbol',...o}).format(Math.abs(v)||0);return (v<0&&/[1-9]/.test(s)?'−':'')+s};
 export const eur=v=>money(v),eur0=v=>money(v,{minimumFractionDigits:0,maximumFractionDigits:0});
@@ -27,7 +28,7 @@ export const rowOf=(g,id)=>mon()[g].find(r=>r.id==id);
 /* ---- saving and undo ---- */
 let after=()=>{};
 export const onSave=f=>after=f;
-export function save(){const t=JSON.stringify(S.doc);try{localStorage.setItem('chomik',t)}catch{forgetDays();try{localStorage.setItem('chomik',t)}catch{toast('This device has no room left to save. Make a backup file in Settings.')}}after()}
+export function save(){const t=JSON.stringify(S.doc);try{localStorage.setItem('chomik',t)}catch{forgetDays();try{localStorage.setItem('chomik',t)}catch{toast(L('This device has no room left to save. Make a backup file in Settings.'))}}after()}
 // how the budget looked at the start of each of the last 30 days with a change; only on this device
 let kept='';
 export const days=()=>read('chomik-days')||[];
@@ -54,8 +55,10 @@ export const canUndo=()=>past.length>0;
 export function setDoc(d){keepDay();S.doc=d;forgetPast();try{localStorage.setItem('chomik',JSON.stringify(d))}catch{}}
 export function goalEdit(id,o){edit((m,doc)=>{doc.goals[id]={...C.goal(doc,id),...o}})}
 
-let gone;
+let gone;const note=$('#toast');
+// a window makes everything behind it unclickable, so the message sits inside the window that is open
+export const seat=()=>{const to=[...$$('dialog[open]')].at(-1)||document.body;if(note.parentNode!=to)to.append(note)};
 export function toast(t,withUndo){
-  const e=$('#toast');e.innerHTML=`<span>${esc(t)}</span>${withUndo?'<button data-undo>Undo</button>':''}`;e.classList.add('on');
+  const e=note;seat();e.innerHTML=`<span>${esc(t)}</span>${withUndo?`<button data-undo>${L('Undo')}</button>`:''}`;e.classList.add('on');
   clearTimeout(gone);gone=setTimeout(()=>e.classList.remove('on'),withUndo?7000:4500);
 }

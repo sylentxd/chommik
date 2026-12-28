@@ -1,9 +1,10 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
-import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays} from './ui.js';
+import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
 import {PAGES,WINS,nav,menu as menuHtml,welcome,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
+import {L,lang,title,M3} from './lang.js';
 import {wrap} from './anim.js';
 
 const app=$('#app'),win=$('#win'),dlg=$('#find'),menu=$('#menu');
@@ -12,12 +13,13 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','sp','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
   if(PAGES[h])page=h;else if(!WINS[h])page='month';
-  const w=WINS[h]&&(S.doc||h=='account'||h=='join')?h:'';
+  if(h=='spent'&&!S.spent)S.spent=fresh();
+  const w=WINS[h]&&(S.doc||h=='account'||h=='join')&&(h!='item'||S.item)?h:'';
   document.body.classList.toggle('start',!S.doc);
   if(!S.doc){if(!app.querySelector('.wel'))app.innerHTML=welcome()}
   else{
@@ -29,7 +31,7 @@ const render=wrap(()=>{
   if(w){win.innerHTML=WINS[w]();if(!win.open)win.showModal();if(lastWin==w){win.scrollTop=wy;const l=$$('form input',win);if(kept?.length==l.length)l.forEach((i,n)=>{if(!i.value)i.value=kept[n]})}lastWin=w}
   else{if(win.open)win.close();lastWin=''}
   if(sel){const e=$(sel,inApp?app:win.open?win:app);if(e&&e!=document.activeElement){e.focus({preventScroll:true});if(typed){e.value=typed[0];e.setSelectionRange?.(typed[1],typed[2])}else if(e.matches('.a'))e.select()}}
-  openRow();
+  seat();openRow();
   document.title=!S.doc||page=='month'?'Chommik':`${document.querySelector('.pane h1')?.textContent||'Chommik'} · Chommik`;
 });
 // the options under a row open once the click is done: opening them earlier moves the page under the pointer
@@ -68,6 +70,7 @@ addEventListener('change',e=>{
     goalEdit(id,d.gp=='kind'?{kind:t.value,...(t.value=='loan'?{start:0,at}:{})}:d.gp=='owed'||d.gp=='saved'?{start:v,at}:{[d.gp]:d.gp=='rate'?Math.min(v,200):v});
     if(d.gp=='kind'&&t.value=='loan'){const r=S.doc.months[S.key].save.find(r=>r.id==id);if(r.p!=1){r.p=1;save()}}
   }
+  else if(d.sp){if(!S.spent)return;S.spent[d.sp]=d.sp=='d'?(t.value&&t.value<=C.dayBack(0)?t.value:C.dayBack(0)):t.value;if(d.sp!='d')return}
   else if(d.set){
     edit((m,doc)=>{doc.set[d.set]=d.set=='pay'?day(t.value,28):d.set=='early'?+t.value:t.type=='checkbox'?t.checked:t.value});
     if(d.set=='pay')S.key=cur_();
@@ -86,7 +89,17 @@ addEventListener('change',e=>{
 addEventListener('input',e=>{
   const d=e.target.dataset,v=e.target.value;
   if(e.target.id=='sq')hits();
+  if(d.sp&&d.sp!='d'&&S.spent){S.spent[d.sp]=v;e.target.closest('.amt')?.classList.remove('bad')}
 });
+/* ---- I just spent ---- */
+const fresh=()=>({a:'',n:'',d:C.dayBack(0)});
+function addSpent(to){
+  const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);
+  if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
+  S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});r.n||=L('Something else')});S.spent=null;S.key=cur_();go('month');
+  toast(L`${eur(a)} added to ${r.n||L('Something else')}. ${eur(C.left(mon()))} left to spend.`,true);
+}
+addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
 const add=(g,i,extra,goal)=>{const id=C.uid();edit((m,doc)=>{m[g].splice(i,0,{id,n:'',a:0,f:'monthly',...(g=='in'?{}:{p:g=='spend'?3:2}),...extra});if(goal)doc.goals[id]={...C.goal(doc,id),kind:goal,at:goal=='loan'?cur_():''}});if(page!='month'){S.key=cur_();look.view='list'}return id};
 function move(g,id,by){
   const l=mon()[g],i=l.findIndex(r=>r.id==id),j=i+by;if(i<0||j<0||j>=l.length)return;
@@ -97,7 +110,7 @@ const setP=(g,id,p)=>{edit(m=>{m[g].find(r=>r.id==id).p=p});render()};
 /* ---- clicks ---- */
 const DO={
   add:v=>{const id=add(v,mon()[v].length);render();focusRow(v,id,'n')},
-  del:(_,d)=>{const r=rowOf(d.g,d.id);if(!r)return;edit(m=>{m[d.g]=m[d.g].filter(x=>x.id!=d.id)});document.activeElement.blur();render();toast(`${r.n||'The row'} is gone.`,true)},
+  del:(_,d)=>{const r=rowOf(d.g,d.id);if(!r)return;edit(m=>{m[d.g]=m[d.g].filter(x=>x.id!=d.id)});document.activeElement.blur();render();toast(L`${r.n||L('The row')} is gone.`,true)},
   move:(v,d)=>move(d.g,d.id,+v),
   undo:()=>back(true),
   hide:()=>{look.hide=!look.hide;keepLook();render()},
@@ -109,7 +122,7 @@ const DO={
   row:v=>{const [g,id]=v.split(':');if(page!='month')S.key=cur_();const p=page;look.view='list';keepLook();if(p!='month'||hash()&&hash()!='month'){after=()=>focusRow(g,id);go('month')}else{render();focusRow(g,id)}},
   pr:v=>{const [g,id]=v.split(':');setP(g,id,(rowOf(g,id).p||3)%3+1);$(`[data-pr="${v}"]`)?.focus()},
   sub:(v,d)=>{S.key=cur_();edit(m=>{m.bills.find(r=>r.id==d.id).sub=v=='1'});render()},
-  newgoal:v=>{S.key=cur_();const id=add('save',mon().save.length,v=='rain'?{n:'Rainy day fund',p:2}:v=='loan'?{p:1}:{},v);after=()=>focusRow('save',id,v=='rain'?'a':'n');go('month')},
+  newgoal:v=>{S.key=cur_();const id=add('save',mon().save.length,v=='rain'?{n:L('Rainy day fund'),p:2}:v=='loan'?{p:1}:{},v);after=()=>focusRow('save',id,v=='rain'?'a':'n');go('month')},
   wreset:()=>{S.what={off:{},a:{},more:0};render()},
   shut:()=>{S.bank=null;go(page)},
   fold:v=>{(look.fold??={})[v]=!shut(v);keepLook();render()},
@@ -117,34 +130,34 @@ const DO={
   print:()=>print(),
   free:v=>{const k=S.key;S.key=cur_();edit((m,doc)=>{const f=doc.free??={};if(f[v])delete f[v];else f[v]=1});S.key=k;render()},
   wadd:()=>{const id=C.uid();S.key=cur_();edit((m,doc)=>{(doc.wish??=[]).push({id,n:'',a:0})});render();$(`[data-wish="${id}"]`).focus()},
-  wdel:v=>{const w=S.doc.wish.find(w=>w.id==v);edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v)});render();toast(`${w.n||'The wish'} is gone.`,true)},
+  wdel:v=>{const w=S.doc.wish.find(w=>w.id==v);edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v)});render();toast(L`${w.n||L('The wish')} is gone.`,true)},
   wup:v=>{edit((m,doc)=>{const i=doc.wish.findIndex(w=>w.id==v);if(i>0)doc.wish.splice(i-1,0,...doc.wish.splice(i,1))});render()},
-  wbuy:v=>{const w=S.doc.wish.find(w=>w.id==v);S.key=cur_();edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v);m.spend.push({id:C.uid(),n:w.n,a:w.a,f:'once',p:3})});render();toast(`${w.n||'It'} is in your spending now.`,true)},
+  wbuy:v=>{const w=S.doc.wish.find(w=>w.id==v);S.key=cur_();edit((m,doc)=>{doc.wish=doc.wish.filter(w=>w.id!=v);m.spend.push({id:C.uid(),n:w.n,a:w.a,f:'once',p:3})});render();toast(L`${w.n||L('It')} is in your spending now.`,true)},
   nopay:()=>{for(const r of C.monthAt(S.doc,cur_()).in)S.what.off[r.id]=true;render()},
-  bankadd:()=>{const l=S.bank;let n=0;S.key=cur_();edit((m,doc)=>{n=C.addBank(doc,l)});S.bank=null;look.view='list';keepLook();go('month');toast(`${n} payment${n>1?'s':''} added.`,true)},
-  back:v=>{const x=days().find(x=>x.d==v);if(!x)return;S.key=cur_();edit((m,doc)=>swap(doc,C.clean(x.doc)));go('month');toast('Your budget is back to how it was.',true)},
+  bankadd:()=>{const l=S.bank;let n=0;S.key=cur_();edit((m,doc)=>{n=C.addBank(doc,l)});S.bank=null;look.view='list';keepLook();go('month');toast(L`${n} {0|payment|payments} added.`,true)},
+  back:v=>{const x=days().find(x=>x.d==v);if(!x)return;S.key=cur_();edit((m,doc)=>swap(doc,C.clean(x.doc)));go('month');toast(L('Your budget is back to how it was.'),true)},
   close:v=>{
     const k=C.shift(cur_(),-1),l=C.left(S.doc.months[k]);S.key=cur_();
     edit((m,doc)=>{
       doc.months[k].closed={to:v,a:l};
-      if(v=='carry')m[l>0?'in':'bills'].push({id:'left-'+k,n:`${l>0?'Left':'Short'} from ${C.title(k)}`,a:Math.abs(l),f:'once',...(l>0?{}:{p:1,paid:true})});
+      if(v=='carry')m[l>0?'in':'bills'].push({id:'left-'+k,n:l>0?L`Left from ${title(k)}`:L`Short from ${title(k)}`,a:Math.abs(l),f:'once',...(l>0?{}:{p:1,paid:true})});
       else if(v!='none'){const g=C.goal(doc,v);doc.goals[v]={...g,start:g.start+l}}
     });S.choice='';render();
   },
   start:()=>{
-    const d=C.emptyDoc();S.doc=d;S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n,a,f:'monthly',...x});
-    m.in.push(row('Salary',0,{d:1}));m.bills.push(row('Rent',0,{p:1}));m.spend.push(row('Food',0,{p:1}),row('Transport',0,{p:2}),row('Fun',0,{p:3}));
+    look.lang=lang;keepLook();const d=C.emptyDoc();S.doc=d;S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n,a,f:'monthly',...x});
+    m.in.push(row(L('Salary'),0,{d:1}));m.bills.push(row(L('Rent'),0,{p:1}));m.spend.push(row(L('Food'),0,{p:1}),row(L('Transport'),0,{p:2}),row(L('Fun'),0,{p:3}));
     save();go('month');
   },
   kick:v=>act(()=>sync.api('kick',{name:v}).then(sync.sync)),
-  leave:()=>act(async()=>{await sync.sync();await sync.api('leave');await sync.sync();toast('You left. Your own budget is back.')}),
+  leave:()=>act(async()=>{await sync.sync();await sync.api('leave');await sync.sync();toast(L('You left. Your own budget is back.'))}),
   invite:()=>act(async()=>{const {code}=await sync.api('invite'),url=`${location.origin}${location.pathname}#join-${code}`;
-    try{await navigator.clipboard.writeText(url);toast('The invite link is copied. Send it to them.')}catch{prompt('Copy this link and send it to them:',url)}}),
+    try{await navigator.clipboard.writeText(url);toast(L('The invite link is copied. Send it to them.'))}catch{prompt(L('Copy this link and send it to them:'),url)}}),
   join:async()=>{S.wait=true;S.err='';render();
-    try{await sync.sync();if(sync.behind())throw Error('Your changes are not saved yet. Try again when you are online.');await sync.api('join',{code:S.join});dropJoin();await sync.sync();toast('You share this budget now.');S.wait=false;go('month')}catch(e){S.wait=false;S.err=e.message;render()}},
+    try{await sync.sync();if(sync.behind())throw Error(L('Your changes are not saved yet. Try again when you are online.'));await sync.api('join',{code:S.join});dropJoin();await sync.sync();toast(L('You share this budget now.'));S.wait=false;go('month')}catch(e){S.wait=false;S.err=e.message;render()}},
   nojoin:()=>{dropJoin();go('month')},
   to:v=>{S.form=v;S.err='';render();$('[name=name]',win).focus()},
-  copycode:async()=>{try{await navigator.clipboard.writeText(S.code);toast('Copied.')}catch{toast('Copying is blocked here. Write it down.')}},
+  copycode:async()=>{try{await navigator.clipboard.writeText(S.code);toast(L('Copied.'))}catch{toast(L('Copying is blocked here. Write it down.'))}},
   gotcode:()=>{S.code='';entered()},
   keep:v=>{sync.choose(v);S.ask=false;entered()},
   out:async()=>{S.wait=true;S.err='';render();await sync.sync();S.wait=false;
@@ -152,7 +165,13 @@ const DO={
     await sync.out();localStorage.removeItem('chomik');forgetDays();S.doc=null;S.key='';app.innerHTML='';go('month')},
   allow:()=>allow(),
   file:v=>files[v](),
-  wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=doc.wish=doc.free=doc.seen=doc.shops=undefined});S.key=cur_();go('month');toast('Every row is gone.',true)},
+  lang:v=>{look.lang=v;keepLook();location.reload()},
+  item:v=>{const [g,id]=v.split(':');S.item={g,id};go('item')},
+  spday:v=>{S.spent.d=v;render()},
+  spfor:v=>{S.spent=fresh();S.spent.to=v;go('spent')},
+  spto:v=>addSpent(v),
+  unspend:v=>{const {id}=S.item;edit(m=>C.unspend(m.spend.find(r=>r.id==id),v));render();toast(L('Removed.'),true)},
+  wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=doc.wish=doc.free=doc.seen=doc.shops=undefined});S.key=cur_();go('month');toast(L('Every row is gone.'),true)},
 };
 const swap=(doc,d)=>{for(const k in doc)delete doc[k];Object.assign(doc,d)};
 let after=null;
@@ -170,9 +189,9 @@ addEventListener('beforeprint',()=>{$('#paper').innerHTML=paper()});
 dlg.addEventListener('click',e=>{if(e.target==dlg)dlg.close()});
 addEventListener('hashchange',()=>{
   if(takeJoin())return;
-  if(hash()!='bank')S.bank=null;
+  if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;
   if(hash()!='account'){S.err='';S.code='';if(S.ask){S.ask=false}}
-  render();const f=after;after=null;f?.();
+  render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();const f=after;after=null;f?.();
 });
 
 /* ---- priority: drag a row to another level ---- */
@@ -184,7 +203,7 @@ addEventListener('drop',e=>{const t=e.target.closest?.('[data-drop]');if(t&&drag
 addEventListener('dragend',()=>{drag='';down=false;calm()});
 
 /* ---- keys ---- */
-const back=b=>{document.activeElement?.blur?.();if(undo(b)){if(!S.doc.months[S.key]&&S.key>C.shift(cur_(),12))S.key=cur_();render();toast(b?'Undone.':'Done again.')}else toast(b?'Nothing to undo.':'Nothing to do again.')};
+const back=b=>{document.activeElement?.blur?.();if(undo(b)){if(!S.doc.months[S.key]&&S.key>C.shift(cur_(),12))S.key=cur_();render();toast(b?L('Undone.'):L('Done again.'))}else toast(b?L('Nothing to undo.'):L('Nothing to do again.'))};
 addEventListener('keydown',e=>{
   const t=e.target,d=t.dataset,ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   if(!S.doc)return;
@@ -201,11 +220,11 @@ addEventListener('keydown',e=>{
 });
 
 /* ---- search ---- */
-const find=()=>{if(!S.doc)return;dlg.innerHTML=`<div class="sb">${ic('search')}<input id="sq" placeholder="Find any row, in any month" aria-label="Search"></div><div id="hits"></div>`;if(!dlg.open)dlg.showModal();hits()};
+const find=()=>{if(!S.doc)return;dlg.innerHTML=`<div class="sb">${ic('search')}<input id="sq" placeholder="${L('Find any row, in any month')}" aria-label="${L('Search')}"></div><div id="hits"></div>`;if(!dlg.open)dlg.showModal();hits()};
 function hits(){
-  const v=$('#sq').value.trim().toLowerCase();if(!v){$('#hits').innerHTML='<p class="dim" style="padding:12px 18px">Type a name, like “food”.</p>';return}
+  const v=$('#sq').value.trim().toLowerCase();if(!v){$('#hits').innerHTML=`<p class="dim" style="padding:12px 18px">${L('Type a name, like “food”.')}</p>`;return}
   const l=Object.keys({...S.doc.months,[cur_()]:1}).sort().reverse().flatMap(k=>C.GROUPS.flatMap(g=>C.monthAt(S.doc,k)[g].filter(r=>r.n.toLowerCase().includes(v)).map(r=>({k,g,r})))).slice(0,60);
-  $('#hits').innerHTML=l.length?l.map(({k,g,r})=>`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(r.n)}</span><span class="dim">${C.T[g].split(' ')[0]}</span>${M(r.a)}<span class="dim">${C.title(k).slice(0,3)}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>Nothing called “${esc(v)}”</b>Check the spelling, or try a shorter word.</span></div>`;
+  $('#hits').innerHTML=l.length?l.map(({k,g,r})=>`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(r.n)}</span><span class="dim">${L(C.T[g])}</span>${M(r.a)}<span class="dim">${M3[+k.slice(5)-1]}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>${L`Nothing called “${esc(v)}”`}</b>${L('Check the spelling, or try a shorter word.')}</span></div>`;
 }
 DO.hit=v=>{const [k,g,id]=v.split('|');dlg.close();S.key=k;look.view='list';if((hash()||'month')=='month'){render();focusRow(g,id)}else{after=()=>focusRow(g,id);go('month')}};
 
@@ -218,26 +237,26 @@ const stamp=()=>{const n=C.clock.now();return [n.getFullYear(),n.getMonth()+1,n.
 const files={
   backup:()=>give(`chommik ${stamp()}.json`,JSON.stringify({app:'chommik',...C.clean(S.doc)},null,1),'application/json'),
   csv:()=>give(`chommik ${stamp()}.csv`,C.toCsv(S.doc),'text/csv'),
-  open:()=>pickFile('.json,application/json',t=>{let d;try{d=JSON.parse(t)}catch{}if(!d?.months||!d.set)return toast('This is not a Chommik backup. Nothing changed.');
-    d=C.clean(d);const had=!!S.doc;if(had)edit((m,doc)=>swap(doc,d));else{setDoc(d);save()}S.key=cur_();go('month');toast('The backup is open.',had)}),
+  open:()=>pickFile('.json,application/json',t=>{let d;try{d=JSON.parse(t)}catch{}if(!d?.months||!d.set)return toast(L('This is not a Chommik backup. Nothing changed.'));
+    d=C.clean(d);const had=!!S.doc;if(had)edit((m,doc)=>swap(doc,d));else{setDoc(d);save()}S.key=cur_();go('month');toast(L('The backup is open.'),had)}),
   bank:()=>pickFile('.csv,.txt,text/csv,text/plain',t=>{
     const l=C.bank(t),first=Object.keys(S.doc.months).sort()[0]||cur_(),k=p=>C.keyOf(S.doc,p.d),ok=l.filter(p=>k(p)>=first&&k(p)<=cur_());
-    if(!l.length)return toast('No payments found. The file needs a date and an amount on each line.');
-    if(!ok.length)return toast('All payments in this file are from before your first month.');
+    if(!l.length)return toast(L('No payments found. The file needs a date and an amount on each line.'));
+    if(!ok.length)return toast(L('All payments in this file are from before your first month.'));
     S.bankOld=l.length-ok.length;S.bank=ok.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0).map(p=>({...p,to:C.place(S.doc,p)}));render()}),
-  import:()=>pickFile('.csv,text/csv,text/plain',t=>{let n=0;S.key=cur_();edit((m,doc)=>{n=C.fromCsv(t,doc)});if(!n){undo();render();return toast('No rows found. The file needs a Name and an Amount column.')}go('month');toast(`${n} row${n>1?'s':''} added.`,true)}),
+  import:()=>pickFile('.csv,text/csv,text/plain',t=>{let n=0;S.key=cur_();edit((m,doc)=>{n=C.fromCsv(t,doc)});if(!n){undo();render();return toast(L('No rows found. The file needs a Name and an Amount column.'))}go('month');toast(L`${n} {0|row|rows} added.`,true)}),
 };
 
 /* ---- account ---- */
-async function act(f){try{await f();render()}catch(e){toast(e.message)}}
+async function act(f){try{await f();render()}catch(e){toast(L(e.message))}}
 const takeJoin=()=>{const m=/^#join-([0-9a-f]{32})$/.exec(location.hash);if(!m)return false;S.join=m[1];S.err='';try{sessionStorage.setItem('chomik-join',S.join)}catch{}location.replace(sync.acc?'#join':'#account');return true};
 const dropJoin=()=>{S.join='';try{sessionStorage.removeItem('chomik-join')}catch{}};
-const entered=()=>{if(S.code||S.ask)return render();if(S.doc&&!S.key)S.key=cur_();go(S.join?'join':'month');if(!S.join)toast(`Hello, ${sync.acc.name}.`)};
+const entered=()=>{if(S.code||S.ask)return render();if(S.doc&&!S.key)S.key=cur_();go(S.join?'join':'month');if(!S.join)toast(L`Hello, ${sync.acc.name}.`)};
 addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target.dataset.form,v=Object.fromEntries(new FormData(e.target));if(!f||S.wait)return;
   S.wait=true;S.err='';render();
   try{
-    if(f=='remove'){await sync.api('remove',{secret:await sync.secret(sync.acc.name,v.pass)});sync.forget();S.wait=false;toast('Your account is gone. This device keeps its rows.');return go('month')}
+    if(f=='remove'){await sync.api('remove',{secret:await sync.secret(sync.acc.name,v.pass)});sync.forget();S.wait=false;toast(L('Your account is gone. This device keeps its rows.'));return go('month')}
     const r=await sync.enter(f,v);S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
   }catch(x){S.wait=false;S.err=x.message;render()}
 });
@@ -264,7 +283,7 @@ async function remind(){
   // the days before payday also look into the next month
   for(const [key,off] of [[k,0],[C.shift(k,1),C.dim(S.doc,k)]])for(const r of C.monthAt(S.doc,key).bills){
     const o=C.due(S.doc,key,r),n=o==null?-1:o+off-t,id=key+r.id;if(r.paid||n<0||n>s.early||told[id])continue;
-    told[id]=1;const text=`${r.n||'A bill'} is due ${n==0?'today':n==1?'tomorrow':`in ${n} days`}`,o2={body:look.hide?'':eur(r.a),icon:'img/icon-192.png',tag:id};
+    told[id]=1;const text=n==0?L`${r.n||L('A bill')} is due today`:n==1?L`${r.n||L('A bill')} is due tomorrow`:L`${r.n||L('A bill')} is due in ${n} {1|day|days}`,o2={body:look.hide?'':eur(r.a),icon:'img/icon-192.png',tag:id};
     try{reg?reg.showNotification(text,o2):new Notification(text,o2)}catch{}
   }
   for(const id in told)if(id.slice(0,7)<C.shift(k,-1))delete told[id];

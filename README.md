@@ -25,6 +25,8 @@ node test/app.mjs        (needs start.cmd running, and Chrome)
 
 ## Good to know
 
+- The languages are in `site/js/words.js`: English, then Slovak, Czech, Polish. A text that is missing there shows in English.
+- The look (cards and colours) is in `site/css/fresh.css`, on top of the other two style files.
 - The budget is saved in the browser. With an account it is also on the server, the same on every device.
 - Passwords never reach the server, only a slow one-way version of them. The budget itself is not encrypted there: whoever runs the server can read it.
 - Bill reminders come only while Chommik is open.

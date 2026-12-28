@@ -1,0 +1,38 @@
+/* ---- fresh: soft cards, one colour per group, more air ---- */
+[data-theme=dark]{--bg:#14161a;--back:#14161a;--pane:#14161a;--side:#1d2026;--card:#1d2026;--head:#1d2026;--line:#2b2f37;--hover:#252932;--track:#2d323b;--field:#252932;--in:#5ccb95;--bills:#62b4ea;--spend:#ffb45c;--save:#b79cf5}
+[data-theme=light]{--bg:#f7f3ec;--back:#f7f3ec;--pane:#f7f3ec;--side:#fff;--card:#fff;--head:#fff;--line:#ece4d7;--hover:#faf6ef;--track:#eee6d9;--field:#f8f3ea;--in:#1d8a57;--bills:#0b72ad;--spend:#b8660a;--save:#7350c4}
+nav{border:0;background:var(--back)}nav a,nav .more{border-radius:14px!important}nav a.on{background:color-mix(in srgb,var(--acc) 16%,transparent)}nav a.on .ic{color:var(--acc)}
+.pane>header{border:0;background:var(--back)}h1{font-size:22px}
+.find,.seg{background:var(--card);border-color:transparent;border-radius:12px}.vs .on{border-radius:10px!important}
+.note{border:0;background:var(--card);border-radius:16px}
+.two section{background:var(--card);border-radius:20px;overflow:clip}.two>div+div{border:0}.two section+section .gh,.two .gh{border:0;background:none;position:relative;top:0}
+.gh .ic{padding:7px;width:34px!important;height:34px!important;border-radius:11px;background:color-mix(in srgb,var(--g,var(--acc)) 18%,transparent);color:var(--g,var(--acc))!important;stroke-width:2}
+.gh .pm .ic{padding:0;width:18px!important;height:18px!important;background:none}
+section:has(>.gh [data-fold=in]){--g:var(--in)}section:has(>.gh [data-fold=bills]){--g:var(--bills)}section:has(>.gh [data-fold=spend]){--g:var(--spend)}section:has(>.gh [data-fold=save]){--g:var(--save)}
+.two .track i{background:var(--g)}.two .over i{background:var(--bad)}.two .track{height:8px;border-radius:8px}.two .track i{border-radius:8px}
+.row,.pr{border:0;min-height:42px;font-size:15px}.row .a{font-weight:700}.row .ri{color:var(--g)}
+.row:focus-within{box-shadow:none;background:color-mix(in srgb,var(--g,var(--acc)) 10%,transparent)}
+.tick{border-radius:50%;width:20px!important;height:20px}.tick:checked::after{margin:2px 0 0 6px}
+.add{opacity:.75}
+aside{border:0;background:var(--back)}aside section{border:0!important;background:var(--card);border-radius:20px}aside .wl{border:0;background:none}
+.sbtn{border-radius:16px;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 30%,transparent)}
+#win,dialog,#menu{border-radius:22px;border-color:transparent;background:var(--card)}#win header{background:var(--card);border:0}.btn{border-radius:14px}.tile{background:var(--field);border-color:transparent;border-radius:16px}.fld{border-color:transparent;border-radius:12px}
+.pg{margin:0 16px 16px;background:var(--card);border-radius:20px}.prio,.cal{margin:0 16px 16px;background:var(--card);border-radius:20px}.wk{margin:0 16px}.prio .gh{background:var(--card)}
+@media(min-width:801px){
+  .pane>header{height:64px;padding:0 16px 0 8px}.note{margin:0 16px 14px 8px}
+  .two{gap:16px;padding:0 16px 16px 8px;align-items:start}.two>div{display:grid;gap:16px}
+  .two .gh{grid-template-columns:34px minmax(0,1fr) auto;gap:12px;padding:16px 18px 10px}.two .gh h2{font-size:16px}.two .gh>.m{font-size:18px;padding:0}
+  .two .row{grid-template-columns:22px 20px minmax(80px,1fr) 92px 22px minmax(0,150px);padding-inline:18px}.two section{padding-bottom:6px}.two .de{gap:8px;justify-content:flex-end}.two .track{min-width:46px}
+  .row .pm.p3{opacity:0}.row:hover .pm,.row.open .pm{opacity:1}
+  aside{padding:12px 16px 16px 0;display:flex;flex-direction:column;gap:14px}aside>*{flex:none}.wl{padding:0}.sbtn{margin:0}
+}
+@media(max-width:800px){
+  .two section,.two section+section{border:0;border-radius:20px}.two{gap:12px}.two section:not(.shut) .gh{border:0}.two .gh{grid-template-columns:34px minmax(0,1fr) auto;gap:12px;font-size:16px}
+  .two section>:last-child{border-radius:0 0 20px 20px}.two .gh>.m{padding:0}
+  .note{margin:0 12px 12px}aside .cm{margin:0 12px 12px!important;padding:14px 16px}aside section{margin:0 12px 12px!important}.wl{margin:0 -2px}
+  nav{background:var(--side);border-radius:20px 20px 0 0}.pg,.prio,.cal{margin:0 12px 12px}
+}
+.gh .chev .ic{padding:0;width:16px!important;height:16px!important;background:none;color:var(--dim)!important}
+@media(min-width:801px){.two .row{grid-template-columns:22px 20px minmax(70px,1fr) 84px 22px minmax(0,186px);gap:0 7px}}
+@media(max-width:800px){h1{font-size:18px}.find{background:none}aside section{border-radius:20px!important}}
+@media(min-width:801px){.two section:has(>.gh [data-fold=save]) .row,.two section:has(>.gh [data-fold=spend]) .row{grid-template-columns:22px 20px minmax(70px,1fr) 84px 22px minmax(0,146px)}}

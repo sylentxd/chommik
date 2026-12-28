@@ -8,11 +8,12 @@ export const CURS={EUR:'Euro (EUR)',USD:'US Dollar (USD)',GBP:'British Pound (GB
 export const EARLY={1:'1 day',3:'3 days',7:'1 week'};
 export const clock={now:()=>new Date()};
 export const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijklmnopqrstuvwxyz234567'[b&31]).join('');
-const cents=x=>Math.round(x*100)/100||0;
+export const cents=x=>Math.round(x*100)/100||0;
 
-// what people type: 1200, 1,200.50, 1.200,50, 1.200 and € 12,5 all work
-export function parse(s){
-  s=String(s).replace(/[^\d.,]/g,'');
+// what people type: 1200, 1,200.50, 1.200,50, 1.200 and € 12,5 all work, and so does 340 + 12
+export const parse=s=>{const l=String(s).split('+').map(one);return l.length>1?Math.min(cents(l.reduce((a,b)=>a+b)),1e12):l[0]};
+function one(s){
+  s=s.replace(/[^\d.,]/g,'');
   if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');
   else{s=s.replace(/,/g,'');if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'')}
   return Math.min(parseFloat(s)||0,1e12);
@@ -39,6 +40,7 @@ export function clean(d){
       if(int(r.d,1,31))x.d=int(r.d,1,31);
       if(int(r.m,1,12))x.m=int(r.m,1,12);
       if(g=='spend'&&amount(r.l))x.l=amount(r.l);
+      if(g=='spend'&&Array.isArray(r.log)){const l=r.log.filter(e=>e&&typeof e=='object'&&ID.test(e.id)&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&Number.isFinite(e.a)&&e.a&&Math.abs(e.a)<=1e12).slice(-300).map(e=>({id:e.id,d:e.d,a:cents(e.a),...(e.n?{n:String(e.n).slice(0,80)}:{})}));if(l.length)x.log=l}
       if((g=='bills'||g=='spend')&&typeof r.by=='string'&&r.by)x.by=r.by.slice(0,24);
       if(g=='bills')for(const b of['paid','chg','est','sub'])if(typeof r[b]=='boolean'&&(r[b]||b=='sub'))x[b]=r[b];
       m[g].push(x);
@@ -107,7 +109,7 @@ export function copyMonth(doc,k){
   const past=before(doc,k),from=doc.months[past.at(-1)],m=emptyMonth();
   if(!from)return m;
   for(const g of GROUPS)m[g]=from[g].filter(r=>r.f!='once').map(r=>{
-    const {paid,est,...x}=r;
+    const {paid,est,log,...x}=r;
     if(g=='spend')x.a=0;
     if(r.chg){const l=past.slice(-3).map(p=>doc.months[p].bills.find(y=>y.id==r.id)?.a).filter(Boolean);x.est=true;if(l.length)x.a=cents(l.reduce((a,b)=>a+b)/l.length)}
     return x;
@@ -115,6 +117,21 @@ export function copyMonth(doc,k){
   return m;
 }
 export const monthAt=(doc,k)=>doc.months[k]||copyMonth(doc,k);
+
+/* ---- "I just spent": single payments, kept in the row they belong to ---- */
+export const logged=r=>cents((r.log||[]).reduce((t,e)=>t+e.a,0));
+const addLog=(r,e)=>{r.log=[...(r.log||[]),e].slice(-300)};
+// to: the id of a spending row, or 'new'. Returns the row it went into.
+export function spent(doc,{to,a,d,n}){
+  const k=keyOf(doc,d),m=doc.months[k]??=copyMonth(doc,k);
+  let r=to=='new'?null:m.spend.find(r=>r.id==to);
+  if(!r&&to!='new'){const old=Object.values(doc.months).flatMap(x=>x.spend).find(r=>r.id==to);if(old){const {log,...y}=old;m.spend.push(r={...y,a:0})}}
+  if(!r)m.spend.push(r={id:uid(),n:n||'',a:0,f:'once',p:3});
+  r.a=cents(r.a+a);addLog(r,{id:uid(),d,a:cents(a),...(n?{n}:{})});return r;
+}
+export function unspend(r,id){const e=r.log?.find(e=>e.id==id);if(!e)return;r.a=Math.max(0,cents(r.a-e.a));r.log=r.log.filter(x=>x!=e);if(!r.log.length)delete r.log}
+// one row over time: what it cost in each of the last n months, null where it was not there yet
+export const past=(doc,g,id,k,n=12)=>Array.from({length:n},(_,i)=>{const x=shift(k,i-n+1),r=doc.months[x]?.[g].find(r=>r.id==id);return {k:x,a:r?cents(per(r)):null}});
 
 /* ---- goals and loans ---- */
 const paidIn=(doc,id)=>Object.keys(doc.months).sort().filter(k=>k<=curKey(doc)&&k>goal(doc,id).at).map(k=>per(doc.months[k].save.find(r=>r.id==id)||{a:0,f:'monthly'}));
@@ -164,6 +181,8 @@ export function merge(base,mine,theirs){
   if(obj(mine)&&obj(theirs)){
     const o={};
     for(const k of new Set([...Object.keys(mine),...Object.keys(theirs)])){const v=merge(base?.[k],mine[k],theirs[k]);if(v!==undefined)o[k]=v}
+    // both sides may have added payments: the total is the part typed by hand and every payment
+    if(o.log){const hand=x=>x&&cents(x.a-logged(x));o.a=Math.max(0,cents(merge(hand(base),hand(mine),hand(theirs))+logged(o)))}
     return o;
   }
   return mine;
@@ -220,11 +239,11 @@ const CATS=[
   ['home',w('rent|mortgage|housing|flat|apartment|najom|najem|hypoteka|czynsz|sprava domu|council tax')],['bolt',w('electric\\w*|energy|energie|power|heating|gas|water|elektrin\\w*|plyn|prad|voda|kurenie|zse|sse|innogy|cez|tauron|pge|british gas|octopus')],
   ['wifi',w('internet|wifi|broadband|upc')],['phone',w('phone|mobile|mobil|telefon|telekom|orange|o2|vodafone|t-mobile|4ka|play|ee|rogers|bell|telus')],['music',w('spotify|music|deezer|tidal|audible')],
   ['tv',w('netflix|disney\\+?|hbo|max|tv|youtube|prime video|apple tv|streaming')],['trip',w('trip|holidays?|vacation|travel|hotel|booking|airbnb|dovolenka|dovolena|wakacje|ryanair|wizz air|easyjet')],
-  ['game',w('fun|cinema|kino|games?|steam|playstation|xbox|nintendo|hobby|hobbies|party|zabava')],['gym',w('gym|fitness|sports?|multisport')],
+  ['game',w('fun|cinema|kino|games?|steam|playstation|xbox|nintendo|hobby|hobbies|party|zabava|rozrywka')],['gym',w('gym|fitness|sports?|multisport')],
   ['car',w('car|auto|parking|parkovanie|fuel|petrol|diesel|benzin|shell|omv|slovnaft|orlen|benzina|esso|bp|mol')],['bus',w('bus|train|transport|tram|metro|taxi|uber|bolt|mhd|zssk|cestovanie|doprava|flixbus|regiojet|pkp|tfl|trainline|ztm|dpp|ceske drahy')],
-  ['cart',w('food|grocer\\w*|supermarket|potraviny|jedlo|jidlo|zakupy|lidl|tesco|kaufland|billa|albert|penny|aldi|coop|jednota|fresh|terno|sainsbury\\w*|asda|morrisons|waitrose|biedronka|zabka|carrefour|auchan|rohlik|kosik|walmart|loblaws|sobeys|costco|metro inc|spar|rewe|edeka')],
+  ['cart',w('food|grocer\\w*|supermarket|potraviny|jedlo|jidlo|jedzenie|zakupy|lidl|tesco|kaufland|billa|albert|penny|aldi|coop|jednota|fresh|terno|sainsbury\\w*|asda|morrisons|waitrose|biedronka|zabka|carrefour|auchan|rohlik|kosik|walmart|loblaws|sobeys|costco|metro inc|spar|rewe|edeka')],
   ['shirt',w('clothes|clothing|shoes|oblecenie|obleceni|ubrania|zara|h&m|zalando|c&a|about you|decathlon|deichmann|primark')],['heart',w('health|pharmacy|doctor|dentist|medicine|lekaren|lekarna|apteka|zubar|dr max|benu|boots|rossmann|dm|drogeria')],
-  ['paw',w('pets?|dogs?|cats?|vet|pes|macka')],['kid',w('kids?|child\\w*|school|baby|nursery|toys?|skola|skolka|deti|dzieci')],['work',w('salary|wages?|pay|paycheck|payroll|work|job|bonus|vyplata|mzda|plat|wynagrodzenie|pensja|pension')],
+  ['paw',w('pets?|dogs?|cats?|vet|pes|macka')],['kid',w('kids?|child\\w*|school|baby|nursery|toys?|skola|skolka|deti|dzieci')],['work',w('salary|wages?|pay|paycheck|payroll|work|job|bonus|vyplata|wyplata|mzda|plat|wynagrodzenie|pensja|pension')],
 ];
 export const cat=n=>{const s=plain(n);return CATS.find(c=>c[1].test(s))?.[0]||''};
 
@@ -287,6 +306,7 @@ export function addBank(doc,list){
       const [g,id]=to.split(':');let r=m[g].find(r=>r.id==id);
       if(!r){const old=Object.values(doc.months).flatMap(x=>x[g]).find(r=>r.id==id);if(!old)continue;const {paid,est,...y}=old;m[g].push(r={...y,a:0})}
       const back=(g=='in')!=(p.a>0)?-1:1,more=g=='spend'||Object.values(seen).includes(k+'|'+to);
+      if(g=='spend'&&back*v+(r.a||0)>=0)addLog(r,{id:p.id,d:p.d,a:back*v,n:calm(p.n)});
       if(r.f!='weekly'||g=='spend')r.a=Math.max(0,cents((more?r.a:0)+back*v));
       if(r.est)r.est=false;
       if(g=='bills')r.paid=true;

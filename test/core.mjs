@@ -96,4 +96,13 @@ eq(C.changes(a,b).map(x=>x.t),['amount','add','del','new']);eq(C.changes(a,a),[]
 // unsafe new parts
 {const c=C.clean({months:{},wish:[{id:'"><',n:1,a:-1},null],free:{'<b>':1,'2026-12-01':1},seen:{a:'<x>',b:'2026-12|spend:f'},shops:{lidl:'spend:"><',tesco:'constructor:x',billa:'spend:f'}});
 eq([c.wish.length,c.wish[0].a,c.free,c.seen,c.shops],[1,0,{'2026-12-01':1},{b:'2026-12|spend:f'},{billa:'spend:f'}]);assert.match(c.wish[0].id,/^[a-z0-9]+$/)}
+// I just spent: single payments, and two people adding at the same moment
+{const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,27,12);
+eq(C.parse('340+12'),352);eq(C.parse('340.00 + 12,50'),352.5);
+const row=(a)=>({in:[],bills:[],spend:[{id:'food',n:'Food',a,f:'monthly',p:1}],save:[]}),base=C.clean({set:{cur:'EUR',pay:1},months:{'2026-11':row(344),'2026-12':row(268)}}),food=d=>d.months['2026-12'].spend[0];
+const a=structuredClone(base),b=structuredClone(base),c=structuredClone(base);C.spent(a,{to:'food',a:12,d:'2026-12-27',n:'Lidl'});C.spent(b,{to:'food',a:5,d:'2026-12-27'});food(c).a=300;
+eq(food(C.clean(a)).log[0].n,'Lidl');const both=C.merge(base,a,b);eq(food(both).a,285);eq(food(C.merge(base,both,b)).a,285);eq(food(C.merge(base,a,c)).a,312);
+eq(C.copyMonth(both,'2027-01').spend[0].log,undefined);C.unspend(food(a),food(a).log[0].id);eq(food(a),food(base));
+C.spent(a,{to:'food',a:7,d:'2026-11-03'});eq(a.months['2026-11'].spend[0].a,351);eq(C.past(base,'spend','food','2026-12',3).map(x=>x.a),[null,344,268]);C.clock.now=ck}
+
 console.log('core: all good');

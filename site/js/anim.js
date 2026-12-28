@@ -10,7 +10,7 @@ function ghost(el,b=box(el)){const c=el.cloneNode(true);for(const x of[c,...c.qu
 const gone=(c,frames,o)=>{const a=go(c,frames,{fill:'forwards',...o});if(a)a.finished.then(()=>c.remove(),()=>c.remove());else c.remove()};
 const none={paid:{}},snap=()=>S.doc&&S.key?{v:eye.view,mo:S.key,doc:S.doc,p:location.hash,inc:sum(mon(),'in'),un:unpaid(),paid:Object.fromEntries(mon().bills.map(r=>[r.id,!!r.paid])),win:win.open}:none;
 let last=none,press=null;addEventListener('pointerdown',e=>press={x:e.clientX,y:e.clientY},true);
-function roll(el,from){const to=el.textContent,n=s=>parse(s.replace('−',''))*(s.includes('−')?-1:1),a=n(from),b=n(to);if(a==b||still.matches)return;const f=to.includes('%')?x=>Math.round(x)+'%':/\.\d\d$/.test(to)?eur:eur0,t0=performance.now();
+function roll(el,from){const to=el.textContent,n=s=>parse(s.replace('−',''))*(s.includes('−')?-1:1),a=n(from),b=n(to);if(a==b||still.matches)return;const f=to.includes('%')?x=>Math.round(x)+'%':/[.,]\d\d\D*$/.test(to)?eur:eur0,t0=performance.now();
  const step=t=>{if(!el.isConnected)return;const k=Math.min(1,(t-t0)/420),z=1-(1-k)**3;el.textContent=k<1?f(a+(b-a)*z):to;if(k<1)requestAnimationFrame(step)};el.textContent=f(a);requestAnimationFrame(step);setTimeout(()=>{if(el.isConnected)el.textContent=to},460)}
 
 export const wrap=draw=>()=>{const render=wrap;const had=!!$('.pane'),nums=$$(NUMS).map(e=>e.textContent),bars=$$(BARS).map(e=>box(e).width),old=new Map(items().map(e=>[idOf(e),box(e)])),ends=$('.ends')&&box($('.ends'));

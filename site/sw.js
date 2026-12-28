@@ -1,5 +1,5 @@
 // Keeps the app working without internet: always the newest file when online, the saved one when not.
-const NAME='chommik-5',FILES=['./','css/fonts.css','css/app.css','css/pages.css','js/theme.js','js/app.js','js/core.js','js/ui.js','js/art.js','js/pages.js','js/anim.js','js/sync.js','fonts/karla.woff2','fonts/karla-ext.woff2','fonts/lato.woff2','fonts/lato-ext.woff2','fonts/lato-bold.woff2','fonts/lato-bold-ext.woff2','img/chomik-mark.svg','img/icon-192.png','manifest.webmanifest'];
+const NAME='chommik-6',FILES=['./','css/fonts.css','css/app.css','css/pages.css','css/fresh.css','js/theme.js','js/app.js','js/core.js','js/ui.js','js/art.js','js/pages.js','js/anim.js','js/sync.js','js/lang.js','js/words.js','fonts/karla.woff2','fonts/karla-ext.woff2','fonts/lato.woff2','fonts/lato-ext.woff2','fonts/lato-bold.woff2','fonts/lato-bold-ext.woff2','img/chomik-mark.svg','img/icon-192.png','manifest.webmanifest'];
 addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES)))});
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(n=>n!=NAME).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 addEventListener('fetch',e=>{
