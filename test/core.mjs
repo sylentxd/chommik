@@ -55,6 +55,11 @@ eq(C.fromCsv(t,n),16);eq(C.left(n.months['2026-11']),C.left(d.months['2026-11'])
 // icons
 for(const [n,c] of [['Rent','home'],['Car insurance','shield'],['Car loan','bank'],['Food','cart'],['Eating out','fork'],['Netflix','tv'],['Transport','bus'],['Elektrina','bolt'],['Salary','work'],['Carpet',''],['Nájom','home']])eq(C.cat(n),c,n);
 
+{const {IC,ICN}=await import('../site/js/art.js');for(const i of Object.values(C.ICONS).flat())assert.ok(IC[i]&&ICN[i],i);
+const d=C.emptyDoc();for(const k of ['2026-11','2026-12'])d.months[k]={...C.emptyMonth(),bills:[{id:'a',n:'Rent',a:1},{id:'b',n:'Gym',a:1}]};
+C.setIcon(d,'a','cat');eq(Object.values(C.clean(d).months).map(m=>m.bills.map(r=>r.i)),[['cat',undefined],['cat',undefined]]);eq(C.copyMonth(d,'2027-01').bills[0].i,'cat');
+C.setIcon(d,'a','');eq('i' in d.months['2026-11'].bills[0],false);d.months['2026-12'].bills[0].i='"><x';eq(C.clean(d).months['2026-12'].bills[0].i,undefined)}
+
 // bank files: Slovak with a preamble, English with two columns, American dates, no header
 const B={
   sk:'Účet;SK00 0000\r\nObdobie;12/2026\r\n\r\nDátum zaúčtovania;Suma;Mena;Názov protistrany;Zostatok\r\n16.12.2026;-54,20;EUR;LIDL 0123 BRATISLAVA;1 200,00\r\n20.12.2026;"-1 020,00";EUR;"Domáci; nájom";180,00\r\n15.12.2026;2 400,00;EUR;Firma mzda;2 580,00\r\n',

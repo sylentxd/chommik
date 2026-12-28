@@ -37,6 +37,7 @@ export function clean(d){
       const id=ID.test(r.id)&&!ids.has(r.id)?r.id:uid();ids.add(id);
       const x={id,n:String(r.n??'').slice(0,80),a:amount(r.a),f:Object.hasOwn(PER,r.f)?r.f:'monthly'};
       if(r.own===true)x.own=true;
+      if(PICK.has(r.i))x.i=r.i;
       if(g!='in')x.p=int(r.p,1,3)||(g=='spend'?3:2);
       if(int(r.d,1,31))x.d=int(r.d,1,31);
       if(int(r.m,1,12))x.m=int(r.m,1,12);
@@ -308,6 +309,16 @@ export function fromCsv(text,doc){
 }
 
 /* ---- what a name is about: picks the row's icon, and the row a bank payment belongs to ---- */
+// the icons a row can have when you pick one yourself; without a pick, cat() goes by the name
+export const ICONS={
+  'At home':['home','bolt','drop','flame','wifi','phone','tv','laptop','sofa','bed','key','wrench','plant'],
+  'Food and drinks':['cart','fork','cup','beer','pizza','apple','cake'],
+  'Getting around':['car','fuel','bus','train','bike','plane','trip'],
+  'Free time':['game','music','headset','film','book','palette','ball','tent','dice','star','gift'],
+  'You and family':['heart','pill','tooth','scissors','glasses','gym','shirt','kid','baby','school','people','paw','cat'],
+  'Money and the rest':['work','coins','card','bank','shield','umb','bills','subs','box','scan','cloud','globe','tag'],
+};
+const PICK=new Set(Object.values(ICONS).flat());
 export const plain=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ł/g,'l');
 const w=s=>new RegExp('\\b('+s+')\\b');
 const CATS=[
@@ -457,3 +468,5 @@ export function changes(a,b){
   if(!same(a.goals,b.goals)||!same(a.set,b.set)||!same(a.wish,b.wish)||!same(a.free,b.free))out.push({t:'other'});
   return out;
 }
+// the same row in every month gets the icon; no icon: back to the one that fits the name
+export function setIcon(doc,id,i){for(const m of Object.values(doc.months))for(const g of GROUPS)for(const r of m[g])if(r.id==id){if(i)r.i=i;else delete r.i}}

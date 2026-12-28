@@ -1,7 +1,7 @@
 // The html of every page. Reads the budget, never changes it.
 import * as C from './core.js';
 import {S,look,esc,eur,eur0,num,M,sign,mon,cur_,days} from './ui.js';
-import {mark,word,brand,ic} from './art.js';
+import {mark,word,brand,ic,ICN} from './art.js';
 import {acc,status,behind} from './sync.js';
 import {L,LANGS,lang,MN,M3,WD,title,short,longDay,day,dateOf,range,nm,ready} from './lang.js';
 const {GROUPS,PER,sum,per,left}=C,each=(o,f)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
@@ -16,7 +16,7 @@ const monthYear=n=>{const k=C.shift(cur_(),n);return `${title(k)} ${k.slice(0,4)
 /* ---- rows ---- */
 const lvl=r=>r.p||3;
 const simple=()=>!!look.simple;
-const icon=(g,r)=>ic(C.cat(r.n)||(g=='in'?'work':g=='save'?'umb':'tag'));
+const icon=(g,r)=>ic(r.i||C.cat(r.n)||(g=='in'?'work':g=='save'?'umb':'tag'));
 const pm=(g,r)=>`<button class="pm p${lvl(r)}" data-pr="${g}:${r.id}" title="${L`${PR[lvl(r)][0]}. Click to change`}" aria-label="${esc(nm(r))}: ${L`${PR[lvl(r)][0]}. Click to change`}">${ic('p'+lvl(r))}</button>`;
 // a brand-new budget: one tip at a time, next to the row it is about
 function hint(){
@@ -49,7 +49,7 @@ function row(g,r){
     g=='spend'?`<label>${L('Limit')} <input class="sm num" ${k} data-p="l" value="${r.l||''}" inputmode="decimal"></label>`:`<select ${k} data-p="f" aria-label="${L('How often')}">${Object.keys(PER).map(f=>`<option value="${f}" ${f==r.f?'selected':''}>${L(f)}</option>`).join('')}</select>`}${
     day?`<label>${L('day')} <input class="sm num" ${k} data-p="d" value="${r.d||''}" inputmode="numeric"></label>`:''}${
     day&&r.f=='yearly'?`<select ${k} data-p="m" aria-label="${L('Month it is due')}">${MN.map((n,i)=>`<option value="${i+1}" ${r.m==i+1?'selected':''}>${M3[i]}</option>`).join('')}</select>`:''}${
-    rest.length<2?rest[0]:`${S.om==g+':'+r.id?rest.join(''):''}<button class="lnk om" data-om ${k} aria-expanded="${S.om==g+':'+r.id}">${S.om==g+':'+r.id?L('Less'):L('More')}</button>`}<span class="mv">${grip(k)}<button data-del ${k} aria-label="${L('Remove row')}" title="${L('Remove')}">${ic('trash')}</button></span></span>${grip(k,'side')}</div>`;
+    `<button class="lnk" data-icon="${g}:${r.id}">${icon(g,r)}${L('Icon')}</button>`+(rest.length<2?rest[0]:`${S.om==g+':'+r.id?rest.join(''):''}<button class="lnk om" data-om ${k} aria-expanded="${S.om==g+':'+r.id}">${S.om==g+':'+r.id?L('Less'):L('More')}</button>`)}<span class="mv">${grip(k)}<button data-del ${k} aria-label="${L('Remove row')}" title="${L('Remove')}">${ic('trash')}</button></span></span>${grip(k,'side')}</div>`;
 }
 export const shut=g=>!hint()&&(look.fold?.[g]??g!='spend');
 const sec=(g,drag)=>`<section class="${shut(g)?'shut':''}" data-card="${g}"><div class="gh" ${drag?`title="${L('Drag to another card to swap them')}"`:''}>${drag?`<span class="grip side">${ic('grip')}</span>`:''}${ic(g)}<h2>${T[g]}<span class="chev">${ic('p3')}</span></h2><button class="fold" data-fold="${g}" aria-expanded="${!shut(g)}" aria-label="${T[g]}"></button>${M(sum(mon(),g))}</div>${mon()[g].map(r=>row(g,r)).join('')}<button class="add" data-add="${g}">${ic('plus')}${L('Add a row')}</button></section>`;
@@ -385,8 +385,15 @@ function item(){
   const top=Math.max(...l.map(x=>x.a||0),lim)||1,max=seen.reduce((a,x)=>x.a>a.a?x:a,{a:0}).k,mY=x=>`${title(x)} ${x.slice(0,4)}`;
   const hand=C.cents(r.a-C.logged(r)),log=[...(r.log||[])].reverse().sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   return win(esc(nm(r))||L('No name'),`<section><p class="dim">${title(k)}${isCur()?` ${L('so far')}`:''}</p><div class="big">${M(now)}</div>${avg?`<p>${L`Usually about ${M(avg,eur0)} a month.`} ${Math.abs(d)<.5?'':d>0?L`This is ${M(d,eur0)} more.`:L`This is ${M(-d,eur0)} less.`}</p>`:''}</section>
+<section><button class="b past" data-icon="${g}:${id}">${icon(g,r)}${L('Change the icon')}</button></section>
 <section><h2>${L('The last 12 months')}</h2>${seen.length<2?`<p class="dim">${L('After next month you can compare here.')}</p>`:`<div class="colz one">${lim?`<hr style="bottom:calc(24px + (100% - 46px)*${lim/top})" title="${L('Limit')}"><em class="lim" style="bottom:calc(24px + (100% - 46px)*${lim/top})">${L('Limit')}</em>`:''}${l.map(x=>`<button class="col ${x.k==k?'on':''}" ${x.a==null?'disabled':`data-open="${x.k}"${tip(`${mY(x.k)}: ${eur(x.a)}`)}`} aria-label="${mY(x.k)}${x.a==null||look.hide?'':': '+esc(eur(x.a))}"><span class="up1"><i style="height:${(x.a||0)/top*100}%">${x.a&&(x.k==k||x.k==max)?M(x.a,eur0):''}</i></span><em>${M3[+x.k.slice(5)-1]}</em></button>`).join('')}</div>`}</section>
 ${g=='spend'?`<section><h2>${L`Payments in ${title(k)}`}</h2>${log.length?`<div class="lg">${log.map(e=>`<div><span class="dim">${short(day(e.d))}</span><input class="fld" data-lognote="${e.id}" value="${esc(e.n||'')}" maxlength="80" autocomplete="off" placeholder="${L('What was it?')}" aria-label="${L('What was it?')}">${M(e.a)}<button data-editpay="${e.id}" aria-label="${L('Change the payment')}" title="${L('Change the payment')}">${ic('pen')}</button><button data-unspend="${e.id}" aria-label="${L('Remove')}" title="${L('Remove')}">${ic('trash')}</button></div>`).join('')}${Math.abs(hand)>.004?`<div class="dim"><span></span><span>${L('Typed in by hand')}</span>${M(hand)}</div>`:''}</div>`:`<p class="dim">${L('Use “I just spent”, and each payment shows up here.')}</p>`}${isCur()?`<div class="line"><button class="btn" data-spfor="${id}">${L('I just spent')}</button></div>`:''}</section>`:''}`);
+}
+
+/* ---- the icon of a row ---- */
+function icons(){
+  const {g,id}=S.item,r=mon()[g].find(r=>r.id==id);if(!r)return win(L('Change the icon'),`<section><p>${L('This row is gone.')}</p></section>`);
+  return win(L('Change the icon'),`<section class="icp" style="--g:var(--${g})"><p><span class="gi">${icon(g,r)}</span><b>${esc(nm(r))||L('No name')}</b><button class="chip ${r.i?'':'on'}" data-pick="" aria-pressed="${!r.i}">${L('By the name')}</button></p>${Object.entries(C.ICONS).map(([t,l])=>`<h2>${L(t)}</h2><div class="ics">${l.map(i=>`<button class="${r.i==i?'on':''}" data-pick="${i}" aria-pressed="${r.i==i}" aria-label="${L(ICN[i])}" title="${L(ICN[i])}">${ic(i)}</button>`).join('')}</div>`).join('')}</section>`);
 }
 
 /* ---- the balance is not what Chommik expected: where did it go? ---- */
@@ -401,4 +408,4 @@ ${bills.length?`<section><h2>${L('Was it a bill?')}</h2><div class="tiles">${bil
 
 const invite=()=>win(L('Invite someone'),`<section><p>${L('Send them this link. Whoever opens it sees and changes the same budget as you.')}</p><div class="line"><button class="btn" data-invite>${L('Copy an invite link')}</button><span class="dim">${L('Works once, for 7 days.')}</span></div><p class="dim">${L('You can do this later too, in Settings.')}</p></section>`);
 
-export const PAGES={month,pays,year,goals,ahead,whatif,subs},WINS={recap,settings,wipe,account,join,bank,history,spent,item,invite,gap};
+export const PAGES={month,pays,year,goals,ahead,whatif,subs},WINS={recap,settings,wipe,account,join,bank,history,spent,item,icons,invite,gap};

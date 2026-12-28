@@ -205,3 +205,7 @@ input:placeholder-shown{text-overflow:ellipsis}
 }
 @media(max-width:350px){.cg th,.cg td{font-size:11px;padding-left:3px}.col em{font-size:8.5px}}
 @media(min-width:801px) and (max-height:700px){nav{overflow-y:auto;scrollbar-width:none}nav>*{flex:none}}
+/* ---- pick an icon ---- */
+.icp p{display:flex;align-items:center;gap:12px}.icp p b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:17px}.icp h2{margin:18px 0 8px;font-size:14px;color:var(--dim)}
+.ics{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px}.ics button{height:48px;display:grid;place-items:center;border-radius:14px;background:var(--field);border:1px solid transparent}.ics .ic{width:22px;height:22px}.ics button:hover,.ics button:focus-visible{border-color:var(--g)}.ics .on{color:var(--g);border-color:var(--g);background:color-mix(in srgb,var(--g) 16%,transparent)}
+.op .lnk .ic{width:16px;height:16px}

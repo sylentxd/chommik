@@ -19,7 +19,7 @@ const render=wrap(()=>{
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
   if(PAGES[h])page=h;else if(!WINS[h])page='month';
   if(h=='spent'&&!S.spent)S.spent=fresh();
-  const w=WINS[h]&&(S.doc||h=='account'||h=='join')&&(h!='item'||S.item)&&(h!='gap'||S.gap)&&(h!='invite'||sync.acc)?h:'';
+  const w=WINS[h]&&(S.doc||h=='account'||h=='join')&&(h!='item'&&h!='icons'||S.item)&&(h!='gap'||S.gap)&&(h!='invite'||sync.acc)?h:'';
   document.body.classList.toggle('start',!S.doc||!!S.setup);
   if(!S.doc||S.setup){if(S.setup)app.innerHTML=setup();else if(!app.querySelector('.wel')||app.querySelector('.su'))app.innerHTML=welcome()}
   else{
@@ -187,7 +187,7 @@ const DO={
   undo:()=>back(true),
   om:(_,d)=>{const k=d.g+':'+d.id;S.om=S.om==k?'':k;render()},
   qadd:()=>addQuick(),
-  cx:v=>{const {g,id}=S.ctx;shutCtx();if(v=='paid')paid(id);else if(v=='del')DO.del('',{g,id});else if(v=='pay')DO.spfor(id);else DO.item(g+':'+id)},
+  cx:v=>{const {g,id}=S.ctx;shutCtx();if(v=='paid')paid(id);else if(v=='del')DO.del('',{g,id});else if(v=='pay')DO.spfor(id);else if(v=='icon')DO.icon(g+':'+id);else DO.item(g+':'+id)},
   hide:()=>{look.hide=!look.hide;keepLook();render()},
   search:()=>find(),
   view:v=>{look.view=v;keepLook();render();$(`.vs [data-view="${v}"]`)?.focus()},
@@ -265,6 +265,8 @@ const DO={
   file:v=>files[v](),
   lang:v=>{look.lang=v;keepLook();location.reload()},
   item:v=>{const [g,id]=v.split(':');S.item={g,id};go('item')},
+  icon:v=>{const [g,id]=v.split(':');S.item={g,id};go('icons')},
+  pick:v=>{edit((m,doc)=>C.setIcon(doc,S.item.id,v));go(page);toast(L('Saved.'),true)},
   spday:v=>{S.spent.d=v;render()},
   spfor:v=>{S.spent=fresh();S.spent.to=v;go('spent')},
   spto:v=>{if(S.spent.edit){S.spent.to=v;return render()}addSpent(v)},
@@ -368,7 +370,7 @@ const ctx=document.createElement('div');ctx.id='ctx';ctx.setAttribute('role','me
 const shutCtx=()=>ctx.remove();
 function showCtx(t,x,y){
   const [g,id]=t.dataset.k.split(/:(.*)/s),r=rowOf(g,id);if(!r)return;S.ctx={g,id};
-  ctx.innerHTML=`<b>${esc(nm(r))||L('No name')}</b>`+[canTick(g,r)&&['paid','ok',r.paid?L('Not paid'):L('Paid')],g=='spend'&&S.key==cur_()&&['pay','plus',L('I just spent')],['past','year',L('Past months')],['del','trash',L('Remove')]].filter(Boolean).map(([k,i,n])=>`<button role="menuitem" data-cx="${k}">${ic(i)}${n}</button>`).join('');
+  ctx.innerHTML=`<b>${esc(nm(r))||L('No name')}</b>`+[canTick(g,r)&&['paid','ok',r.paid?L('Not paid'):L('Paid')],g=='spend'&&S.key==cur_()&&['pay','plus',L('I just spent')],['past','year',L('Past months')],['icon','palette',L('Change the icon')],['del','trash',L('Remove')]].filter(Boolean).map(([k,i,n])=>`<button role="menuitem" data-cx="${k}">${ic(i)}${n}</button>`).join('');
   document.body.append(ctx);const b=ctx.getBoundingClientRect();
   ctx.style.left=Math.max(8,Math.min(x,innerWidth-b.width-8))+'px';ctx.style.top=Math.max(8,y+b.height+8>innerHeight?y-b.height:y)+'px';$('button',ctx).focus({preventScroll:true});
 }
