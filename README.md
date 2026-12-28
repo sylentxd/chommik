@@ -1,29 +1,80 @@
-# Chommik
+<p align="center"><img src="site/img/chomik-mark.svg" alt="" width="110"></p>
 
-A simple money manager. Type what you earn, and it works out the rest.
+<h1 align="center">Chommik</h1>
+
+<p align="center">
+  <b>Know what you can still spend.</b><br>
+  A simple money manager. Type what you earn and pay, and it works out the rest.
+</p>
+
+<p align="center"><a href="https://chommik.sylent.eu"><b>Open Chommik →</b></a></p>
+
+<p align="center"><img src="assets/readme/month.webp" alt="A month in Chommik" width="800"></p>
+
+## What you get
+
+- **Left to spend:** one number, and how much that is a day until payday.
+- **I just spent:** add a payment in a few seconds.
+- **In my account:** what you have now, and what's left after the bills still to come.
+- **Goals and loans:** when you'll get there, and what paying a bit extra changes.
+- **Bill reminders:** the day before, while Chommik is open.
+- **Together:** share one budget with someone.
+- **Your way:** English, Slovak, Czech or Polish, light or dark, phone or computer. Works offline.
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/readme/spent.webp" alt="Adding a payment"></td>
+    <td width="50%"><img src="assets/readme/goals.webp" alt="Savings goals and loans"></td>
+  </tr>
+</table>
+
+## Setup
+
+Open [chommik.sylent.eu](https://chommik.sylent.eu) and press **Start**. It takes about a minute, and you can change everything later.
+
+1. **Make it yours:** pick your language, your currency, and light or dark.
+2. **Your pay:** type what you get each month and the day it comes. Your month then starts on that day. You can add what's in your account now, or skip it.
+3. **What do you pay for?** Tap what fits: rent, internet, food, clothes and more. You fill in the amounts later.
+4. **Last things:** a savings goal, just you or with someone, and bill reminders. Leave empty what you don't need.
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/readme/setup-1.webp" alt="Step 1: language, currency and look"></td>
+    <td width="50%"><img src="assets/readme/setup-2.webp" alt="Step 2: your pay"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/readme/setup-3.webp" alt="Step 3: what you pay for"></td>
+    <td width="50%"><img src="assets/readme/setup-4.webp" alt="Step 4: savings, sharing and reminders"></td>
+  </tr>
+</table>
+
+You need an account only to use the same budget on more devices or with someone. It needs no email. Chommik is not connected to your bank: you type the numbers yourself.
+
+<details>
+<summary><b>For developers</b></summary>
 
 - `site/` – the app. Plain HTML, CSS and JavaScript, no build step. Works offline.
 - `worker/` – accounts, sync and sharing (Cloudflare Worker with a D1 database). On your own computer it also serves `site/`.
 - `test/` – the checks.
 
-## On this computer
+### On this computer
 
 Double-click `start.cmd`. It opens http://localhost:8787. Accounts made there exist only on this computer.
 
-## Online
+### Online
 
 - The site is https://chommik.sylent.eu. GitHub Pages puts the folder `site/` online after every push (`.github/workflows/site.yml`).
 - The accounts are a Cloudflare Worker. After a change in `worker/`, run this in that folder: `npx wrangler deploy`
 - When both change, put the worker online first, then push.
 
-## Checks
+### Checks
 
 ```
 node test/core.mjs
 node test/app.mjs        (needs start.cmd running, and Chrome)
 ```
 
-## Good to know
+### Good to know
 
 - The languages are in `site/js/words.js`: English, then Slovak, Czech, Polish. A text that is missing there shows in English.
 - The look (cards and colours) is in `site/css/fresh.css`, on top of the other two style files.
@@ -32,3 +83,9 @@ node test/app.mjs        (needs start.cmd running, and Chrome)
 - Bill reminders come only while Chommik is open.
 - “In my account” is not connected to a bank. You type the balance once, and it follows the payments, the ticked bills and the pay from there.
 - The app was first called Chomik. The names it saves under in the browser (`chomik`, `chomik-account`…) and the `chomik:` in `site/js/sync.js` keep that spelling. Changing them would lose saved budgets and passwords.
+
+</details>
+
+---
+
+<sub>Made by <a href="https://www.sylent.eu">Sylent</a>.</sub>
