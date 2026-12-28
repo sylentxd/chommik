@@ -36,3 +36,20 @@ aside{border:0;background:var(--back)}aside section{border:0!important;backgroun
 @media(min-width:801px){.two .row{grid-template-columns:22px 20px minmax(70px,1fr) 84px 22px minmax(0,186px);gap:0 7px}}
 @media(max-width:800px){h1{font-size:18px}.find{background:none}aside section{border-radius:20px!important}}
 @media(min-width:801px){.two section:has(>.gh [data-fold=save]) .row,.two section:has(>.gh [data-fold=spend]) .row{grid-template-columns:22px 20px minmax(70px,1fr) 84px 22px minmax(0,146px)}}
+
+/* ---- setup ---- */
+.su{padding:20px 16px;place-content:safe center stretch;justify-items:center}.sucard{width:100%;max-width:520px;background:var(--card);border-radius:26px;padding:20px 26px 24px;text-align:left}
+.sutop{display:flex;align-items:center;justify-content:space-between}.dots{display:flex;gap:7px}.dots i{width:30px;height:6px;border-radius:6px;background:var(--track)}.dots i.on{background:var(--acc)}
+.su h1{font-size:26px;margin:22px 0 4px}.su h2{font-size:14px;color:var(--dim);margin:22px 0 10px}.su section{min-height:352px}.su .seg{background:var(--field)}.su .fit .b span{display:inline}.su .amt{margin:0}
+.wel.su p{font-size:14px}.su .wide{font-size:16px;padding:12px}.su select+p{margin-top:10px}.su .chip{padding:10px 16px 10px 12px;font-size:15px}.su .chip.on .ic{color:inherit}.su .line{gap:9px}
+.sunav{display:flex;align-items:center;margin-top:20px}.wel.su .btn{margin:0;padding:13px 26px;margin-left:auto}
+@media(max-width:800px){.sucard{padding:16px 18px 20px}.su .fit{width:100%}.su .fit .b{flex:1;justify-content:center;padding:9px 4px}.su .b span{display:inline}}
+.wel.su .sm2{font-size:30px}.su .sm2 span{font-size:22px}
+/* ---- in my account ---- */
+.acct h2{display:flex;align-items:center;margin-bottom:4px}.acct h2 .b{padding:2px 6px;font-weight:400;font-size:13px}.acct strong{display:block;font-size:30px;letter-spacing:-.01em;line-height:1.25}.acct .fld{font-size:20px;font-weight:700}.acct .line+.dim{margin-top:8px}
+.pays{margin-top:12px}.pays button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;text-align:left;padding:6px 0}.pi{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--spend);background:color-mix(in srgb,var(--spend) 18%,transparent)}.pays b,.pays small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pays small{color:var(--dim);font-size:12px}.pays button:hover b{color:var(--acc)}
+@media(max-width:800px){aside .acct{order:2}}
+.wel.su .fit{margin-top:0}
+/* a message never blocks what is under it */
+#toast{pointer-events:none}#toast button{pointer-events:auto}
+.sugoal{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px}.sugoal .fld{font-size:16px;padding:12px}.sugoal label{display:flex;gap:6px}.sugoal label input{width:100%;outline:0}.sugoal label:focus-within{outline:2px solid var(--acc)}.su .fit+p,.su .line+p{margin-top:10px}.su label.line{font-size:15px}

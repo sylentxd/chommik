@@ -22,14 +22,14 @@ function one(s){
 /* ---- the budget itself ---- */
 export const emptyMonth=()=>({in:[],bills:[],spend:[],save:[]});
 export const emptyDoc=(cur='EUR',pay=1)=>({set:{cur,pay,rem:false,early:1},months:{},goals:{}});
-const amount=v=>{v=Number(v);return v>0?Math.min(v,1e12):0},int=(v,a,b)=>{v=Math.round(Number(v));return v>=a&&v<=b?v:0};
+const money=v=>Math.max(-1e12,Math.min(1e12,Number(v)||0)),amount=v=>{v=Number(v);return v>0?Math.min(v,1e12):0},int=(v,a,b)=>{v=Math.round(Number(v));return v>=a&&v<=b?v:0};
 const ID=/^[a-z0-9-]{1,24}$/,KEY=/^\d{4}-(0[1-9]|1[0-2])$/,TO=/^(in|bills|spend|save):[a-z0-9-]{1,24}$/,SEEN=/^\d{4}-\d\d\|(new|(in|bills|spend|save):[a-z0-9-]{1,24})$/;
 // Backup files, the account and a partner's edits all pass through here before they reach the page.
 export function clean(d){
   if(!d||typeof d!='object')return emptyDoc();
   const s=d.set||{},o=emptyDoc(Object.hasOwn(CURS,s.cur)?s.cur:'EUR',int(s.pay,1,28)||1);
   o.set.rem=!!s.rem;o.set.early=EARLY[s.early]?+s.early:1;
-  if(s.bal&&/^\d{4}-\d\d-\d\d$/.test(s.bal.at))o.set.bal={a:amount(s.bal.a),at:s.bal.at};
+  if(s.bal&&/^\d{4}-\d\d-\d\d$/.test(s.bal.at))o.set.bal={a:money(s.bal.a),at:s.bal.at,...(Number.isFinite(s.bal.o)?{o:money(s.bal.o)}:{})};
   for(const k of Object.keys(d.months||{}).filter(k=>KEY.test(k)).sort()){
     const m=o.months[k]=emptyMonth(),src=d.months[k]||{},ids=new Set;
     for(const g of GROUPS)for(const r of Array.isArray(src[g])?src[g]:[]){
@@ -133,6 +133,27 @@ export function unspend(r,id){const e=r.log?.find(e=>e.id==id);if(!e)return;r.a=
 // one row over time: what it cost in each of the last n months, null where it was not there yet
 export const past=(doc,g,id,k,n=12)=>Array.from({length:n},(_,i)=>{const x=shift(k,i-n+1),r=doc.months[x]?.[g].find(r=>r.id==id);return {k:x,a:r?cents(per(r)):null}});
 
+/* ---- money in the account: what was typed, minus what went out since then, plus the pay that came ---- */
+// payments dated before the balance was typed are in it already
+const gone=(m,at)=>m?cents([...m.bills.filter(r=>r.paid&&!r.id.startsWith('left-')),...m.spend].reduce((t,r)=>t+(r.f=='weekly'?per(r):r.a)-logged({log:r.log?.filter(e=>e.d<at)}),0)):0;
+const goneSince=(doc,k,at)=>cents(Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc)).reduce((t,x)=>t+gone(doc.months[x],at),0));
+// o: what had gone out already when the balance was typed. An older balance without it just stays as typed.
+export const setBal=(doc,a)=>{const at=dayBack(0);doc.set.bal={a:cents(a),at,o:goneSince(doc,keyOf(doc,at),at)}};
+export function inAccount(doc){
+  const b=doc.set.bal;if(!b)return null;if(b.o==null)return b.a;
+  const k=keyOf(doc,b.at),today=dayBack(0);let come=0;
+  for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc)))for(const r of doc.months[x].in){const o=r.id.startsWith('left-')?null:due(doc,x,r);if(o==null)continue;const d=dayAt(doc,x,o);if(d>b.at&&d<=today)come+=r.a}
+  return cents(b.a-goneSince(doc,k,b.at)+b.o+come);
+}
+// payments from the bank that are older than the typed balance are in it already
+export function addBankTo(doc,list){
+  const b=doc.set.bal;if(b?.o==null)return addBank(doc,list);
+  const k=keyOf(doc,b.at),was=goneSince(doc,k,b.at),n=addBank(doc,list.filter(p=>p.d<=b.at));
+  b.o=cents(b.o+goneSince(doc,k,b.at)-was);return n+addBank(doc,list.filter(p=>p.d>b.at));
+}
+// the newest single payments, like on a bank statement
+export const latest=(doc,n=4)=>Object.values(doc.months).flatMap(m=>m.spend.flatMap(r=>(r.log||[]).map((e,i)=>({...e,r,i})))).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.i-a.i).slice(0,n);
+
 /* ---- goals and loans ---- */
 const paidIn=(doc,id)=>Object.keys(doc.months).sort().filter(k=>k<=curKey(doc)&&k>goal(doc,id).at).map(k=>per(doc.months[k].save.find(r=>r.id==id)||{a:0,f:'monthly'}));
 export const saved=(doc,id)=>cents(paidIn(doc,id).reduce((a,b)=>a+b,goal(doc,id).start));
@@ -148,7 +169,7 @@ export const mustPay=(doc,k)=>{const m=monthAt(doc,k);return cents(sum(m,'bills'
 /* ---- the next twelve months: real money, so a yearly bill counts in the month it is due ---- */
 function cash(doc,k,r){return r.f=='yearly'?(r.m?(due(doc,k,{...r,d:r.d||doc.set.pay})!=null?r.a:0):per(r)):per(r)}
 export function ahead(doc,n=12){
-  const cur=curKey(doc),out=[];let b=doc.set.bal?.a||0;
+  const cur=curKey(doc),out=[];let b=inAccount(doc)||0;
   for(let i=0;i<n;i++){
     const k=shift(cur,i),m=monthAt(doc,k),t=tod(doc,k);let into=0,outof=0;
     if(!i){ // only what is still to come this month
@@ -331,7 +352,7 @@ export const spare=doc=>{const k=curKey(doc),m=monthAt(doc,k);return cents(GROUP
 export function wishes(doc){let t=0;const s=spare(doc);return (doc.wish||[]).map(w=>{t+=w.a;return {w,n:w.a?s>0?Math.max(0,Math.ceil(t/s-1e-9)-1):null:undefined}})}
 // how long the savings last without any pay
 export function lasts(doc){
-  const k=curKey(doc),m=monthAt(doc,k),money=cents(m.save.filter(r=>!isLoan(doc,r)).reduce((t,r)=>t+saved(doc,r.id),0)+(doc.set.bal?.a||0)),must=mustPay(doc,k);
+  const k=curKey(doc),m=monthAt(doc,k),money=cents(m.save.filter(r=>!isLoan(doc,r)).reduce((t,r)=>t+saved(doc,r.id),0)+(inAccount(doc)||0)),must=mustPay(doc,k);
   const all=cents(sum(m,'bills',r=>r.f!='once')+m.spend.filter(r=>r.f!='once').reduce((t,r)=>t+usual(doc,k,r),0)+sum(m,'save',r=>isLoan(doc,r)));
   return {money,all,must};
 }

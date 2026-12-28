@@ -30,4 +30,5 @@ node test/app.mjs        (needs start.cmd running, and Chrome)
 - The budget is saved in the browser. With an account it is also on the server, the same on every device.
 - Passwords never reach the server, only a slow one-way version of them. The budget itself is not encrypted there: whoever runs the server can read it.
 - Bill reminders come only while Chommik is open.
+- “In my account” is not connected to a bank. You type the balance once, and it follows the payments, the ticked bills and the pay from there.
 - The app was first called Chomik. The names it saves under in the browser (`chomik`, `chomik-account`…) and the `chomik:` in `site/js/sync.js` keep that spelling. Changing them would lose saved budgets and passwords.

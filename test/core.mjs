@@ -105,4 +105,17 @@ eq(food(C.clean(a)).log[0].n,'Lidl');const both=C.merge(base,a,b);eq(food(both).
 eq(C.copyMonth(both,'2027-01').spend[0].log,undefined);C.unspend(food(a),food(a).log[0].id);eq(food(a),food(base));
 C.spent(a,{to:'food',a:7,d:'2026-11-03'});eq(a.months['2026-11'].spend[0].a,351);eq(C.past(base,'spend','food','2026-12',3).map(x=>x.a),[null,344,268]);C.clock.now=ck}
 
+// money in the account: typed once, then it follows the payments, the ticked bills and the pay
+{const ck=C.clock.now,on=(y,m,d)=>C.clock.now=()=>new Date(y,m-1,d,12);on(2026,12,27);
+const d=C.clean({set:{cur:'EUR',pay:1,bal:{a:1840,at:'2026-12-26'}},months:{'2026-12':{in:[{id:'s',n:'Salary',a:2400,d:1}],bills:[{id:'e',n:'Electricity',a:64,d:28}],spend:[{id:'f',n:'Food',a:268}],save:[]}}}),m=d.months['2026-12'];
+eq(C.inAccount(d),1840);C.setBal(d,1000);eq(C.inAccount(d),1000);
+C.spent(d,{to:'f',a:12,d:'2026-12-27'});eq(C.inAccount(d),988);m.bills[0].paid=true;eq(C.inAccount(d),924);
+C.spent(d,{to:'f',a:9,d:'2026-12-20'});eq(C.inAccount(d),924); // older than the balance: the bank has counted it already
+C.unspend(m.spend[0],m.spend[0].log[0].id);eq(C.inAccount(d),936);eq(C.clean(d).set.bal,d.set.bal);
+const a=structuredClone(d),b=structuredClone(d);C.spent(a,{to:'f',a:10,d:'2026-12-27'});C.spent(b,{to:'f',a:5,d:'2026-12-27'});eq(C.inAccount(C.merge(d,a,b)),921);
+on(2027,1,1);d.months['2027-01']=C.copyMonth(d,'2027-01');eq(C.inAccount(d),3336);on(2027,1,20);eq(C.inAccount(d),3336);
+C.setBal(d,500);C.addBankTo(d,[{id:'x1',d:'2027-01-10',n:'Lidl',a:-40,to:'spend:f'}]);eq(C.inAccount(d),500);
+on(2027,1,22);C.addBankTo(d,[{id:'x2',d:'2027-01-21',n:'Lidl',a:-30,to:'spend:f'}]);eq(C.inAccount(d),470);
+C.setBal(d,5);C.spent(d,{to:'f',a:20,d:'2027-01-22'});eq(C.inAccount(C.clean(d)),-15);C.clock.now=ck}
+
 console.log('core: all good');

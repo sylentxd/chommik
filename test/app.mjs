@@ -19,7 +19,7 @@ const cdp=(method,params={},sessionId)=>new Promise((ok,no)=>{wait[++n]={ok,no};
 async function device(w=1440,h=900){
   const {browserContextId}=await cdp('Target.createBrowserContext'),{targetId}=await cdp('Target.createTarget',{url:'about:blank',browserContextId}),{sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true});
   const c=(m,p)=>cdp(m,p,sessionId);
-  await c('Runtime.enable');await c('Log.enable');await c('Page.enable');await c('Network.enable');await c('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await c('Runtime.enable');await c('Log.enable');await c('Page.enable');await c('Emulation.setTimezoneOverride',{timezoneId:'Europe/Bratislava'});await c('Network.enable');await c('Emulation.setFocusEmulationEnabled',{enabled:true});
   await cdp('Browser.grantPermissions',{permissions:['clipboardReadWrite','clipboardSanitizedWrite'],browserContextId}).catch(()=>{});
   // always the same day: 27 December 2026
   await c('Page.addScriptToEvaluateOnNewDocument',{source:`{const D=Date,off=new D(2026,11,27,12).getTime()-D.now();window.shiftDays=0;window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+off+window.shiftDays*864e5)}static now(){return D.now()+off+window.shiftDays*864e5}}}`});
@@ -45,7 +45,7 @@ const R=(g,name,p)=>`.row:has([data-g="${g}"][data-p="n"][value="${name}"]) [dat
 try{
   const pages=async()=>{const A=globalThis.A=await device();await A.load();
   await A.pic('01-start');
-  await A.click('text=Start');ok('start: the usual rows are ready',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].map(x=>x.value).join()`),'Salary,Rent,Food,Transport,Fun');ok('start: nothing is late',await A.ev('!document.querySelector("aside").textContent.includes("Late")'));await A.pic('01b-first');
+  await A.click('text=Start');await A.click('[data-suskip]');ok('start: the usual rows are ready',await A.ev(`[...document.querySelectorAll('.row [data-p=n]')].map(x=>x.value).join()`),'Salary,Rent,Food,Transport,Fun');ok('start: nothing is late',await A.ev('!document.querySelector("aside").textContent.includes("Late")'));await A.pic('01b-first');
   await A.go('settings');ok('start: euro',(await A.doc()).set.cur,'EUR');await A.set('[data-set=pay]','15');await A.go('month');
   await A.set(R('in','Salary','a'),'2400');await A.set(R('in','Salary','d'),'15');await A.set(R('bills','Rent','a'),'780');await A.set(R('bills','Rent','d'),'1');
   ok('first month',await A.text('.wa strong'),'€1,620.00');ok('per day',await A.text('.wa p'),'€85.26 a day until payday');
@@ -129,7 +129,7 @@ try{
 
   // the smaller tools: tips, prices, jar, wishes, no pay, no-spend days, bank file, history, paper
   const tools=async()=>{const A=globalThis.A3=await device();await A.load();const change=(s,v)=>A.ev(`{const e=document.querySelector(${JSON.stringify(s)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('change',{bubbles:true}))}`).then(()=>zz(200));
-  await A.click('text=Start');ok('tip: pay first',await A.text('.tip'),'Start here: type your pay');await A.pic('30-tip');
+  await A.click('text=Start');await A.click('[data-suskip]');ok('tip: pay first',await A.text('.tip'),'Start here: type your pay');await A.pic('30-tip');
   await A.set(R('in','Salary','a'),'2400');ok('tip: then the rent',await A.text('.tip'),'Now your rent');await A.set(R('bills','Rent','a'),'780');ok('tip: then spending',await A.text('.tip'),'What did you spend so far?');await A.set(R('spend','Food','a'),'60');ok('tips are gone',await A.text('.tip'),null);
   await A.ev(`{const m=(net,food,paid)=>({in:[{id:'s',n:'Salary',a:2400,d:15},{id:'w',n:'Side work',a:320,d:20}],bills:[{id:'r',n:'Rent',a:780,d:2,p:1,paid},{id:'e',n:'Electricity',a:64,d:5,p:1,paid},{id:'n',n:'Netflix',a:net,d:24,paid:true},{id:'sp',n:'Spotify',a:11.99,d:17,paid:true},{id:'i',n:'Internet',a:29,d:20,paid:true},{id:'c',n:'Car insurance',a:420,d:28,m:12,f:'yearly',p:1},{id:'t',n:'Holiday home tax',a:120,d:1,m:6,f:'yearly',p:1}],spend:[{id:'f',n:'Food',a:food,l:380,p:1},{id:'b',n:'Transport',a:34,l:90,p:2},{id:'u',n:'Fun',a:52,l:100,p:3},{id:'o',n:'Eating out',a:58,l:120,p:3}],save:[{id:'g',n:'Rainy day fund',a:200,p:2},{id:'h',n:'Summer trip',a:150,p:3},{id:'l',n:'Car loan',a:160,p:1}]});localStorage.chomik=JSON.stringify({set:{cur:'EUR',pay:15},months:{'2026-10':m(11.99,310,true),'2026-11':m(11.99,290,true),'2026-12':m(13.99,168,false)},goals:{g:{kind:'rain',start:1900},h:{kind:'save',target:1200},l:{kind:'loan',start:3200,at:'2026-11',rate:6}}});localStorage.removeItem('chomik-days')}`);await A.load();
   ok('a new price is shown',await A.text('.row:has([value=Netflix]) .chg'),'€2.00');await A.click('.fr [data-free="2026-12-26"]');await A.click('.fr [data-free="2026-12-25"]');ok('no-spend days',await A.text('.fr+p'),'2 this month, 2 in a row.');await A.pic('31-month');
@@ -188,7 +188,7 @@ try{
   for(const p of ['year','goals','ahead','whatif','subs']){await B.go(p);await B.pic('22-phone-'+p)}
 
   // sharing
-  const C=await device();await C.load();await C.click('text=Start');await C.pic('15-empty');await C.click('[data-add=in]');await C.c('Input.insertText',{text:'Annas pay'});await C.ev('document.activeElement.blur()');
+  const C=await device();await C.load();await C.click('text=Start');await C.click('[data-suskip]');await C.pic('15-empty');await C.click('[data-add=in]');await C.c('Input.insertText',{text:'Annas pay'});await C.ev('document.activeElement.blur()');
   await C.go('account');await C.click('text=Make an account');await C.type('[name=name]',you);await C.type('[name=pass]','another long one');await C.key('Enter');await C.click('text=I have it');await zz(800);
   await A.go('settings');await A.ev(`navigator.clipboard.writeText=async t=>{window.link=t}`);await A.click('[data-invite]');await A.until('window.link');const link=await A.ev('link');
   await C.load(link.split('/').pop());await C.pic('16-join');await C.click('text=Join');await C.until(`document.querySelector('[value="Side work"]')`);ok('the partner sees the shared budget',await C.text('.wa strong')!=null);
