@@ -179,7 +179,7 @@ function goalCard(r){
   }else{
     const s=C.saved(doc(),r.id),need=C.mustPay(doc(),cur_()),t=g.target||(rain?need*3:0);
     if(t&&s>=t)big=L('You have it all.');else if(t&&v){when=L('Ready in');big=monthYear(Math.ceil((t-s)/v-1e-9))}else if(t)say=L('Nothing goes into it this month.');else if(!rain)say=L('Type how much you need.');
-    if(rain)say+=' '+(need?L`It covers <b>${(s/need).toFixed(1).replace('.0','')} {0|month|months}</b> of what you must pay.`+(g.target?'':' '+L('Three months is a good aim.')):L('Mark your bills as “Must pay”, and Chommik works out how much you need.'));
+    if(rain)say+=' '+(need?L`It covers <b>${(s/need).toFixed(1).replace('.0','').replace('.',lang=='en'?'.':',')} {0|month|months}</b> of what you must pay.`+(g.target?'':' '+L('Three months is a good aim.')):L('Mark your bills as “Must pay”, and Chommik works out how much you need.'));
     p=t?s/t*100:0;has=`<b>${M(s,eur0)}</b>${t?' '+L`of ${M(t,eur0)}`:''}`;
     f=G(r.id,'target',g.target,L('I need'))+G(r.id,'saved',s,L('I have saved'));
   }
@@ -216,7 +216,7 @@ function ahead(){
 
 /* ---- what if ---- */
 function noPay(){
-  const {money,all,must}=C.lasts(doc()),t=c=>{const n=money/c;return n>=120?L('more than 10 years'):n<.95?L`${Math.round(n*30)} {0|day|days}`:L`${n.toFixed(1).replace('.0','')} {0|month|months}`};
+  const {money,all,must}=C.lasts(doc()),t=c=>{const n=money/c;return n>=120?L('more than 10 years'):n<.95?L`${Math.round(n*30)} {0|day|days}`:L`${n.toFixed(1).replace('.0','').replace('.',lang=='en'?'.':',')} {0|month|months}`};
   return `<section><h2>${L('If the pay stopped')}</h2>${!money?`<p class="dim">${L('Save something in Goals, or type your balance in Ahead. Then you see how long it lasts.')}</p>`:!all?`<p class="dim">${L('Add your bills first.')}</p>`:`<p>${L`Your ${M(money,eur0)} would last <b>${t(all)}</b>.`}${must&&must<all-.5?' '+L`If you pay only what you must, <b>${t(must)}</b>.`:''}</p>`}<div class="line"><button class="b" data-nopay>${L('Try it without pay')}</button></div></section>`;
 }
 export const base=(g,r)=>g=='spend'?C.usual(doc(),cur_(),r):per(r);
