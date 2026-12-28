@@ -153,3 +153,4 @@ td .gi{vertical-align:middle;margin-right:12px;--g:var(--bills)}
   #win .seg .b{min-height:40px}.note a{padding:10px 0;margin:-10px 0}.wi label{display:block;padding:10px 0}
   .row .ri,.row .pm:not(span){position:relative}.row .ri:after,.row .pm:not(span):after{content:'';position:absolute;inset:-9px -7px}
 }
+.btn.del{background:#c62f2f;color:#fff}#win form+.dim{margin-top:16px}#win .lk{color:var(--acc);text-decoration:underline;padding:4px 0}

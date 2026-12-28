@@ -10,9 +10,9 @@ const say=s=>{if(s!=status){status=s;changed()}};
 export function setup(o){({get,put,changed}=o);if(acc)acc.base=clean(acc.base)}
 
 const API=location.hostname=='chommik.sylent.eu'?'https://chommik.marttinjx.workers.dev/api/':'api/';
-export async function api(what,body={}){
+export async function api(what,body={},token=acc?.token){
   let r;
-  try{r=await fetch(API+what,{method:'POST',headers:{'content-type':'application/json',...(acc?{authorization:'Bearer '+acc.token}:{})},body:JSON.stringify(body)})}
+  try{r=await fetch(API+what,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})}
   catch{throw Object.assign(new Error('No internet right now. Try again in a moment.'),{offline:true})}
   let j;try{j=await r.json()}catch{throw Object.assign(new Error('The account server does not answer. Try again later.'),{offline:true})}
   if(!r.ok)throw Object.assign(new Error(j.error||'Something went wrong.'),{status:r.status});
@@ -79,6 +79,11 @@ async function go(){
     if(e.status==401){acc=null;keep();say('You were signed out. Sign in again to keep syncing.');changed()}
     else say(e.offline?'offline':e.message);
   }
+}
+// is this really the owner of the account? Signs in with the password once more, and right out of that again
+export async function check(pass){
+  let r;try{r=await api('login',{name:acc.name,secret:await secret(acc.name,pass)})}catch(e){throw e.status==401?new Error('The password is not right.'):e}
+  api('logout',{},r.token).catch(()=>{});
 }
 // leaves the account; the caller empties the device
 export async function out(){try{await api('logout')}catch{}acc=null;keep();status='';changed()}

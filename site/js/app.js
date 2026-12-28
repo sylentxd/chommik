@@ -20,8 +20,8 @@ const render=wrap(()=>{
   if(PAGES[h])page=h;else if(!WINS[h])page='month';
   if(h=='spent'&&!S.spent)S.spent=fresh();
   const w=WINS[h]&&(S.doc||h=='account'||h=='join')&&(h!='item'||S.item)&&(h!='gap'||S.gap)&&(h!='invite'||sync.acc)?h:'';
-  document.body.classList.toggle('start',!S.doc);
-  if(!S.doc){if(S.setup)app.innerHTML=setup();else if(!app.querySelector('.wel')||app.querySelector('.su'))app.innerHTML=welcome()}
+  document.body.classList.toggle('start',!S.doc||!!S.setup);
+  if(!S.doc||S.setup){if(S.setup)app.innerHTML=setup();else if(!app.querySelector('.wel')||app.querySelector('.su'))app.innerHTML=welcome()}
   else{
     if(!S.key)S.key=cur_();
     const box=['.sheet','.two','main','aside'],y=app.dataset.page==page+S.key+look.view?box.map(b=>$(b)?.scrollTop||0):null;
@@ -130,7 +130,7 @@ function saveSpent(){
 /* ---- a receipt: a photo on the phone, a picture on the computer ---- */
 const showScan=()=>{const e=$('#scan',win);if(e&&S.spent)e.innerHTML=scanBox(S.spent)};
 async function scan(file){
-  if(!S.doc||!file?.type.startsWith('image/'))return;
+  if(!S.doc||S.setup||!file?.type.startsWith('image/'))return;
   if(hash()!='spent'||!S.spent||S.spent.edit){S.spent=fresh();if(hash()=='spent')render();else go('spent')}
   const s=S.spent;Object.assign(s,{scan:'busy',done:0,fx:null});const was=[s.a,s.n];setTimeout(showScan);
   let x;try{x=await (await import('./receipt.js')).read(file,p=>{if(S.spent!=s||p<=s.done)return;s.done=p;const i=$('#scan .track i',win);if(i)i.style.width=Math.round(p*100)+'%'})}catch(e){console.warn(e);x=null}
@@ -153,14 +153,14 @@ addEventListener('drop',e=>{const f=[...e.dataTransfer?.files||[]].find(f=>f.typ
 // picking a language loads the page again, so the answers wait here
 const keepSetup=()=>{try{S.setup?sessionStorage.setItem('chomik-setup',JSON.stringify(S.setup)):sessionStorage.removeItem('chomik-setup')}catch{}};
 function begin(s){
-  look.lang=lang;look.simple??=true;keepLook();S.setup=null;keepSetup();
+  look.lang=lang;look.simple??=true;delete look.again;keepLook();S.setup=null;keepSetup();S.ge='';
   const d=S.doc=C.emptyDoc(s.cur,s.pay);S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n:L(n),a,f:'monthly',...x});
   m.in.push(row('Salary',C.parse(s.inc),{d:s.pay}));STARTERS.forEach(([g,n,,p],i)=>{if(s.picks.includes(i))m[g].push(row(n,0,{p}))});
   if(s.bal?.trim())C.setBal(d,C.parse(s.bal)*(/^\D*[-−]/.test(s.bal)?-1:1));
   const name=s.goalN?.trim(),need=C.parse(s.goalA||'');
   if(name||need){const r={...row('',0,{p:2}),n:name||L('Savings')};m.save.push(r);d.goals[r.id]={...C.goal(d,r.id),target:need}}
   d.set.rem=!!s.rem;save();
-  if(s.who=='two'){S.invite=true;S.form='signup';go('account')}else go('month');
+  if(s.who=='two'&&sync.acc)go('invite');else if(s.who=='two'){S.invite=true;S.form='signup';go('account')}else go('month');
 }
 addEventListener('keydown',e=>{if(e.key=='Enter'&&/^(inc|bal)$/.test(e.target.dataset?.su)){e.preventDefault();DO.sugo('1')}});
 const add=(g,i,extra,goal)=>{const id=C.uid();edit((m,doc)=>{m[g].splice(i,0,{id,n:'',a:0,f:'monthly',...(g=='in'?{}:{p:g=='spend'?3:2}),...extra});if(goal)doc.goals[id]={...C.goal(doc,id),kind:goal,at:goal=='loan'?cur_():''}});if(page!='month'){S.key=cur_();look.view='list'}return id};
@@ -259,8 +259,10 @@ const DO={
   editpay:v=>{const {id}=S.item,e=rowOf('spend',id)?.log?.find(e=>e.id==v);if(!e)return;S.spent={a:num(Math.abs(e.a)),n:e.n||'',d:e.d,edit:v,from:id,to:id,k:S.key};go('spent')},
   scan:()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>scan(i.files[0]);i.click()},
   unspend:v=>{const {id}=S.item;edit(m=>C.unspend(m.spend.find(r=>r.id==id),v));render();toast(L('Removed.'),true)},
-  wipe:()=>{edit((m,doc)=>{doc.months={[cur_()]:C.emptyMonth()};doc.goals={};doc.set.bal=doc.wish=doc.free=doc.seen=doc.shops=undefined});S.key=cur_();go('month');toast(L('Every row is gone.'),true)},
+  // everything goes, and the setup starts again. look.again: closing the page in the middle comes back to the setup
+  wipe:()=>{S.key=cur_();edit((m,doc)=>{const {cur,pay}=doc.set;swap(doc,C.emptyDoc(cur,pay));doc.months[C.curKey(doc)]=C.emptyMonth()});S.key=cur_();S.what={off:{},a:{},more:0};look.again=true;keepLook();again();go('month');toast(L('Every row is gone.'),true)},
 };
+const again=()=>{const {cur,pay}=S.doc.set;S.setup={step:0,cur,pay,inc:'',bal:'',picks:[0,6,7,8]};keepSetup()};
 const swap=(doc,d)=>{for(const k in doc)delete doc[k];Object.assign(doc,d)};
 let after=null;
 addEventListener('click',e=>{
@@ -280,7 +282,7 @@ addEventListener('hashchange',()=>{
   if(takeJoin())return;
   if(hash()!='bank')S.bank=null;if(hash()!='spent')S.spent=null;if(hash()!='gap')S.gap=null;
   if(hash()!='account'){if(hash()!='invite')S.invite=false;S.err='';S.code='';if(S.ask){S.ask=false}}
-  render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();const f=after;after=null;f?.();
+  render();if(hash()=='spent')$('[data-sp=a]',win)?.focus();if(hash()=='wipe')$('[name=pass]',win)?.focus();const f=after;after=null;f?.();
 });
 
 /* ---- priority: drag a row to another level ---- */
@@ -292,10 +294,10 @@ addEventListener('drop',e=>{const t=e.target.closest?.('[data-drop]');if(t&&drag
 addEventListener('dragend',()=>{drag='';down=false;calm()});
 
 /* ---- keys ---- */
-const back=b=>{document.activeElement?.blur?.();if(undo(b)){if(!S.doc.months[S.key]&&S.key>C.shift(cur_(),12))S.key=cur_();render();toast(b?L('Undone.'):L('Done again.'))}else toast(b?L('Nothing to undo.'):L('Nothing to do again.'))};
+const back=b=>{document.activeElement?.blur?.();if(undo(b)){if(S.setup){S.setup=null;keepSetup();delete look.again;keepLook()}if(!S.doc.months[S.key]&&S.key>C.shift(cur_(),12))S.key=cur_();render();toast(b?L('Undone.'):L('Done again.'))}else toast(b?L('Nothing to undo.'):L('Nothing to do again.'))};
 addEventListener('keydown',e=>{
   const t=e.target,d=t.dataset,ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
-  if(!S.doc)return;
+  if(!S.doc||S.setup)return;
   if(ctrl&&k=='k'){e.preventDefault();return win.open||find()}
   const typing=t.matches?.('input:not([type=checkbox],[type=radio])')&&t.value!=t.defaultValue;
   if(ctrl&&(k=='z'||k=='y')&&!typing&&!win.open&&!dlg.open){e.preventDefault();return back(k=='z'&&!e.shiftKey)}
@@ -352,6 +354,7 @@ addEventListener('submit',async e=>{
   S.wait=true;S.err='';render();
   try{
     if(f=='remove'){await sync.api('remove',{secret:await sync.secret(sync.acc.name,v.pass)});sync.forget();S.wait=false;toast(L('Your account is gone. This device keeps its rows.'));return go('month')}
+    if(f=='wipe'){if(sync.acc)await sync.check(v.pass);S.wait=false;return DO.wipe()}
     const r=await sync.enter(f,v);S.code=r.code||'';S.ask=r.ask;S.wait=false;entered();
   }catch(x){S.wait=false;S.err=x.message;render()}
 });
@@ -388,7 +391,8 @@ async function remind(){
 
 /* ---- start ---- */
 try{S.join=sessionStorage.getItem('chomik-join')||''}catch{}
-if(!S.doc)try{S.setup=JSON.parse(sessionStorage.getItem('chomik-setup'))}catch{}
+try{S.setup=JSON.parse(sessionStorage.getItem('chomik-setup'))}catch{}
+if(S.doc&&!look.again)S.setup=null;else if(S.doc&&!S.setup)again();
 if(!takeJoin())render();
 if(hash()=='spent')$('[data-sp=a]',win)?.focus(); // opened from the phone's icon
 newDay();sync.sync();setInterval(newDay,600_000);
