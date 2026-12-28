@@ -160,6 +160,16 @@ export function addBankTo(doc,list){
   const k=keyOf(doc,b.at),was=goneSince(doc,k,b.at),n=addBank(doc,list.filter(p=>p.d<=b.at));
   b.o=cents(b.o+goneSince(doc,k,b.at)-was);return n+addBank(doc,list.filter(p=>p.d>b.at));
 }
+// names typed with payments before, and the row each one went into last time. Nothing typed yet: the ones used more than once
+export function names(doc,q='',n=4){
+  const rows=monthAt(doc,curKey(doc)).spend,s=plain(q).trim(),o=new Map;
+  for(const m of Object.values(doc.months))for(const r of m.spend)for(const e of r.log||[]){const t=plain(e.n||'').trim();if(!t||e.a<0)continue;const x=o.get(t)||{t,c:0,d:''};x.c++;if(e.d>=x.d)Object.assign(x,{n:e.n,d:e.d,id:r.id});o.set(t,x)}
+  return [...o.values()].filter(x=>rows.some(r=>r.id==x.id)&&(s?(' '+x.t).includes(' '+s):x.c>1)).sort((a,b)=>b.t.startsWith(s)-a.t.startsWith(s)||b.c-a.c||(a.d<b.d?1:-1)).slice(0,n);
+}
+export const known=(doc,q)=>{const s=plain(q||'').trim();return s?names(doc,s,1e4).find(x=>x.t==s):undefined};
+// what a list of payments comes to: this year, and in all
+export const total=l=>{const y=dayBack(0).slice(0,4),now=l.filter(e=>e.d.startsWith(y)),add=l=>cents(l.reduce((t,e)=>t+e.a,0));return {a:add(now),n:now.length,all:add(l),c:l.length}};
+export const daysSince=d=>Math.round((new Date(dayBack(0)+'T12:00')-new Date(d.slice(0,10)+'T12:00'))/864e5);
 // the newest single payments, like on a bank statement
 export const latest=(doc,n=4)=>Object.values(doc.months).flatMap(m=>m.spend.flatMap(r=>(r.log||[]).map((e,i)=>({...e,r,i})))).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.i-a.i).slice(0,n);
 

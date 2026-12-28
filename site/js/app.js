@@ -1,7 +1,7 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
 import {S,look,$,$$,esc,eur,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
-import {PAGES,WINS,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
+import {PAGES,WINS,EASY,sug,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
 import {L,lang,title,M3,nm,short,day as dayOf} from './lang.js';
@@ -13,7 +13,7 @@ const hash=()=>location.hash.slice(1),go=p=>{if(hash()==p)render();else location
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
@@ -100,11 +100,17 @@ addEventListener('input',e=>{
   const d=e.target.dataset,v=e.target.value;
   if(e.target.id=='sq')hits();
   if(d.su&&d.su!='cur'&&d.su!='pay'&&S.setup){S.setup[d.su]=v;keepSetup()}
-  if('gapn'in d&&S.gap)S.gap.n=v;
+  if('gapn'in d&&S.gap){S.gap.n=v;guess(S.gap)}
   if('gap'in d&&S.gap){S.gap.a=v;e.target.closest('.amt').classList.remove('bad')}
-  if(d.sp&&d.sp!='d'&&S.spent){S.spent[d.sp]=v;e.target.closest('.amt')?.classList.remove('bad')}
+  if(d.sp&&d.sp!='d'&&S.spent){S.spent[d.sp]=v;e.target.closest('.amt')?.classList.remove('bad');if(d.sp=='n')guess(S.spent)}
 });
 /* ---- I just spent ---- */
+// a name from before goes where it went last time, unless a place was picked already
+function guess(s){
+  const x=C.known(S.doc,s.n);if(x&&(!s.to||s.auto)){s.to=x.id;s.auto=true}else if(!x&&s.auto){s.to='';s.auto=false}
+  const b=$('.sug',win);if(b)b.innerHTML=sug(s,s==S.gap);
+  for(const t of $$('.tile',win))t.classList.toggle('on',!!s.to&&(t.dataset.spto??t.dataset.gapto?.slice(3))==s.to);
+}
 const fresh=()=>({a:'',n:'',d:C.dayBack(0)});
 function addSpent(to){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);
@@ -117,7 +123,7 @@ addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preven
 // picking a language loads the page again, so the answers wait here
 const keepSetup=()=>{try{S.setup?sessionStorage.setItem('chomik-setup',JSON.stringify(S.setup)):sessionStorage.removeItem('chomik-setup')}catch{}};
 function begin(s){
-  look.lang=lang;keepLook();S.setup=null;keepSetup();
+  look.lang=lang;look.simple??=true;keepLook();S.setup=null;keepSetup();
   const d=S.doc=C.emptyDoc(s.cur,s.pay);S.key=cur_();const m=d.months[S.key]=C.emptyMonth(),row=(n,a,x)=>({id:C.uid(),n:L(n),a,f:'monthly',...x});
   m.in.push(row('Salary',C.parse(s.inc),{d:s.pay}));STARTERS.forEach(([g,n,,p],i)=>{if(s.picks.includes(i))m[g].push(row(n,0,{p}))});
   if(s.bal?.trim())C.setBal(d,C.parse(s.bal));
@@ -155,6 +161,7 @@ const DO={
   shut:()=>{S.bank=null;go(page)},
   fold:v=>{(look.fold??={})[v]=!shut(v);keepLook();render()},
   roomy:v=>{look.roomy=!!v;keepLook();render()},
+  simple:v=>{look.simple=!!v;if(v&&!EASY.includes(page))page='month';keepLook();if(v&&!WINS[hash()])go(page);else render();if(!v)toast(L('Now you see everything. Go back to the simple view any time in Settings.'))},
   print:()=>print(),
   free:v=>{const k=S.key;S.key=cur_();edit((m,doc)=>{const f=doc.free??={};if(f[v])delete f[v];else f[v]=1});S.key=k;render()},
   wadd:()=>{const id=C.uid();S.key=cur_();edit((m,doc)=>{(doc.wish??=[]).push({id,n:'',a:0})});render();$(`[data-wish="${id}"]`).focus()},
@@ -177,6 +184,9 @@ const DO={
     const z=Intl.DateTimeFormat().resolvedOptions().timeZone||'',cur=z=='Europe/Prague'?'CZK':z=='Europe/Warsaw'?'PLN':z=='Europe/London'?'GBP':/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|Regina|St_Johns|Montreal)/.test(z)?'CAD':/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Detroit|Anchorage|Boise|Indiana)|Pacific\/Honolulu)/.test(z)?'USD':{cs:'CZK',pl:'PLN'}[lang]||'EUR';
     S.setup={step:0,cur,pay:1,inc:'',bal:'',picks:[0,6,7,8]};keepSetup();render();
   },
+  balsame:()=>{edit((m,doc)=>C.setBal(doc,C.inAccount(doc)));render();toast(L('It is right. Nothing is missing.'))},
+  asklater:()=>{look.asked=C.dayBack(0);keepLook();render()},
+  sug:v=>{const s=S.gap||S.spent,i=$('[data-gapn],[data-sp=n]',win);if(!s||!i)return;i.value=s.n=v;guess(s);const a=$('[data-sp=a]',win);(a&&!C.parse(a.value)?a:$('.sug .btn',win))?.focus()},
   balok:()=>{S.balEdit=false;later()},
   gapto:v=>{
     const g=S.gap;if(!g)return;const t=Math.abs(g.left),[k,id]=v.split(/:(.*)/s),done=s=>{S.gap=null;go(page);toast(s,k!='skip')};
@@ -271,7 +281,8 @@ function hits(){
   // single payments, by what was typed with them
   const pay=Object.keys(S.doc.months).flatMap(k=>S.doc.months[k].spend.flatMap(r=>(r.log||[]).filter(e=>e.n?.toLowerCase().includes(v)).map(e=>({k,g:'spend',r,e})))).sort((a,b)=>a.e.d<b.e.d?1:-1);
   l.unshift(...pay);l.splice(60);
-  $('#hits').innerHTML=l.length?l.map(({k,g,r,e})=>e?`<button class="hit" data-hitp="${k}|${r.id}"><span>${esc(e.n)}</span><span class="dim">${esc(nm(r))}</span>${M(e.a)}<span class="dim">${short(dayOf(e.d))}${k.slice(0,4)==cur_().slice(0,4)?'':' '+e.d.slice(0,4)}</span></button>`:`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(nm(r))}</span><span class="dim">${L(C.T[g])}</span>${M(r.a)}<span class="dim">${M3[+k.slice(5)-1]}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>${L`Nothing called “${esc(v)}”`}</b>${L('Check the spelling, or try a shorter word.')}</span></div>`;
+  const t=C.total(pay.map(x=>x.e)),sum=v.length<2||t.c<2?'':`<div class="tot"><span>${esc($('#sq').value.trim())}</span><b>${t.n?L`${M(t.a)} this year`:L`${M(t.all)} in all`}</b><span class="dim">${t.n?L`${t.n} {0|payment|payments}`+(t.c>t.n?', '+L`${M(t.all)} in all`:''):L`${t.c} {0|payment|payments}`}</span></div>`;
+  $('#hits').innerHTML=l.length?sum+l.map(({k,g,r,e})=>e?`<button class="hit" data-hitp="${k}|${r.id}"><span>${esc(e.n)}</span><span class="dim">${esc(nm(r))}</span>${M(e.a)}<span class="dim">${short(dayOf(e.d))}${k.slice(0,4)==cur_().slice(0,4)?'':' '+e.d.slice(0,4)}</span></button>`:`<button class="hit" data-hit="${k}|${g}|${r.id}"><span>${esc(nm(r))}</span><span class="dim">${L(C.T[g])}</span>${M(r.a)}<span class="dim">${M3[+k.slice(5)-1]}${k.slice(0,4)==cur_().slice(0,4)?'':' '+k.slice(2,4)}</span></button>`).join(''):`<div class="happy">${ham()}<span><b>${L`Nothing called “${esc(v)}”`}</b>${L('Check the spelling, or try a shorter word.')}</span></div>`;
 }
 DO.hit=v=>{const [k,g,id]=v.split('|');dlg.close();S.key=k;look.view='list';if((hash()||'month')=='month'){render();focusRow(g,id)}else{after=()=>focusRow(g,id);go('month')}};
 
@@ -343,5 +354,6 @@ async function remind(){
 try{S.join=sessionStorage.getItem('chomik-join')||''}catch{}
 if(!S.doc)try{S.setup=JSON.parse(sessionStorage.getItem('chomik-setup'))}catch{}
 if(!takeJoin())render();
+if(hash()=='spent')$('[data-sp=a]',win)?.focus(); // opened from the phone's icon
 newDay();sync.sync();setInterval(newDay,600_000);
 if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});

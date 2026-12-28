@@ -118,4 +118,12 @@ C.setBal(d,500);C.addBankTo(d,[{id:'x1',d:'2027-01-10',n:'Lidl',a:-40,to:'spend:
 on(2027,1,22);C.addBankTo(d,[{id:'x2',d:'2027-01-21',n:'Lidl',a:-30,to:'spend:f'}]);eq(C.inAccount(d),470);
 C.setBal(d,5);C.spent(d,{to:'f',a:20,d:'2027-01-22'});eq(C.inAccount(C.clean(d)),-15);C.clock.now=ck}
 
+// names from before, and what they cost
+{const ck=C.clock.now;C.clock.now=()=>new Date(2027,0,5,12);
+const d=C.clean({set:{cur:'EUR',pay:1},months:{'2026-12':{in:[],bills:[],spend:[{id:'fun',n:'Fun',a:0},{id:'food',n:'Food',a:0},{id:'o',n:'Old',a:0,f:'once'}],save:[]}}});
+for(const [to,a,day,n] of [['fun',20,'2026-12-03','Steam'],['fun',5,'2027-01-02','steam'],['food',3,'2026-12-05','Štúdio'],['food',9,'2027-01-03','Lidl store'],['o',1,'2026-12-06','Stamps']])C.spent(d,{to,a,d:day,n});
+eq(C.names(d,'st').map(x=>x.n+x.id),['steamfun','Štúdiofood','Lidl storefood']);eq(C.names(d).map(x=>x.n),['steam']);eq(C.known(d,' STEAM ').id,'fun');eq(C.known(d,'ste'),undefined);eq(C.known(d,''),undefined);
+C.spent(d,{to:'food',a:4,d:'2027-01-04',n:'Steam'});eq(C.known(d,'steam').id,'food');
+eq(C.total([{d:'2026-12-03',a:20},{d:'2027-01-02',a:5},{d:'2027-01-04',a:4.1}]),{a:9.1,n:2,all:29.1,c:3});eq(C.daysSince('2026-12-29'),7);C.clock.now=ck}
+
 console.log('core: all good');

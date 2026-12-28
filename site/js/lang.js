@@ -7,6 +7,8 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 const pick=()=>{const l=read('chomik-look')?.lang;if(LANGS[l])return l;if(read('chomik'))return 'en';return (navigator.languages||[]).map(x=>x.slice(0,2)).find(x=>LANGS[x])||'en'};
 export const lang=pick(),locale=lang=='en'?'en-IE':lang;
 document.documentElement.lang=lang;
+// the name under the phone's icon menu follows the language too
+if(lang!='en')document.querySelector('link[rel=manifest]')?.setAttribute('href',`manifest-${lang}.webmanifest`);
 const at=['sk','cs','pl'].indexOf(lang),rule=new Intl.PluralRules(lang);
 // {0|payment|payments}: the form that fits the number. Slovak, Czech and Polish have one, 2 to 4, 5 and more, and parts like 2.5
 const form=(n,f)=>{n=parseFloat(String(n).replace(',','.'));const r=rule.select(n);return lang=='en'?f[r=='one'?0:1]:r=='one'?f[0]:r=='few'?f[1]:n%1?f[3]??f[1]:f[2]};
