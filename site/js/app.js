@@ -257,6 +257,7 @@ const DO={
     S.setup={step:0,cur,pay:1,inc:'',bal:'',picks:[0,6,7,8]};keepSetup();render();
   },
   balsame:()=>{edit((m,doc)=>C.setBal(doc,C.inAccount(doc)));render();toast(L('It is right. Nothing is missing.'))},
+  noteoff:()=>{look.noted=C.shift(cur_(),-1);keepLook();render()},
   asklater:()=>{look.asked=C.dayBack(0);keepLook();render()},
   sug:v=>{const s=S.gap||S.spent,i=$('[data-gapn],[data-sp=n]',win);if(!s||!i)return;i.value=s.n=v;guess(s);const a=$('[data-sp=a]',win);(a&&!C.parse(a.value)?a:$('.sug .btn',win))?.focus()},
   balok:()=>{S.balEdit=false;later()},
@@ -269,7 +270,7 @@ const DO={
     const rest=C.cents(t-a);if(k=='more'||rest<.005)return done(L`All sorted. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`);
     S.gap={bal:g.bal,left:rest};render();toast(L`${eur(rest)} is still missing.`);
   },
-  baledit:()=>{S.balEdit=true;render();const f=$('.acct [data-bal]');f?.focus();f?.select()},
+  baledit:()=>{S.balEdit=true;render();const f=$('.myb [data-bal]');f?.focus();f?.select()},
   sugo:v=>{const s=S.setup;s.step+=+v;if(s.step>3)return begin(s);keepSetup();render();if(s.step==1)$('[data-su=inc]')?.focus()},
   supick:v=>{const l=S.setup.picks,i=l.indexOf(+v);i<0?l.push(+v):l.splice(i,1);keepSetup();render()},
   sulook:v=>{look.theme=document.documentElement.dataset.theme=v;keepLook();render()},

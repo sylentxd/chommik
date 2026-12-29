@@ -69,7 +69,7 @@ export function menu(p){
   const l=document.documentElement.dataset.theme=='light',prev=doc()?.months[C.shift(cur_(),-1)];
   const say=!acc?L('Saved on this device'):status=='offline'?L('Offline. Syncs when you are back'):status?L('Not synced'):behind()?L('Saving…'):L('Saved and synced');
   const seen=simple()||p!='month'?'':`<div class="mv4 ph" role="group" aria-label="${L('View')}">${VIEWS.map(([k,i,n])=>`<button class="${k==look.view?'on':''}" data-view="${k}" aria-pressed="${k==look.view}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`;
-  return seen+`<a href="#account">${ic('user')}<span>${acc?esc(acc.name):L('Sign in')}<small>${say}</small></span></a>`+[...(simple()?[]:[['ahead','ahead',L('Ahead'),'ph'],['whatif','whatif',L('What if'),'ph'],['subs','subs',L('Subscriptions'),'ph']]),...(prev?[['recap','year',L('Month recap'),'']]:[]),['bank','bank',L('Add from the bank'),''],['history','clock',L('History'),''],['settings','gear',L('Settings'),'']].map(([h,k,n,c])=>`<a class="${c}" href="#${h}">${ic(k)}${n}</a>`).join('')+`<button data-simple="${simple()?'':1}">${ic(simple()?'rows':'ok')}${simple()?L('Show everything'):L('Simple view')}</button><button data-print>${ic('print')}${L`Print ${title(S.key)}`}</button><button data-theme-sw>${ic(l?'moon':'sun')}${l?L('Dark mode'):L('Light mode')}</button>`;
+  return seen+`<a href="#account">${ic('user')}<span>${acc?esc(acc.name):L('Sign in')}<small>${say}</small></span></a>`+[...(simple()?[]:[['ahead','ahead',L('Ahead'),''],['whatif','whatif',L('What if'),''],['subs','subs',L('Subscriptions'),'']]),...(prev?[['recap','year',L('Month recap'),'']]:[]),['bank','bank',L('Add from the bank'),''],['history','clock',L('History'),''],['settings','gear',L('Settings'),'']].map(([h,k,n,c])=>`<a class="${c}" href="#${h}">${ic(k)}${n}</a>`).join('')+`<button data-simple="${simple()?'':1}">${ic(simple()?'rows':'ok')}${simple()?L('Show everything'):L('Simple view')}</button><button data-print>${ic('print')}${L`Print ${title(S.key)}`}</button><button data-theme-sw>${ic(l?'moon':'sun')}${l?L('Dark mode'):L('Light mode')}</button>`;
 }
 
 /* ---- month: side column ---- */
@@ -106,10 +106,16 @@ function owe(){
   return !p.length?'':`<section class="ows"><h2>${L('Who owes whom')}</h2>${!any?`<p class="dim">${L('Click a row and pick who paid it. Then you see it here.')}</p>`:out.length?out.map(o=>`<p class="ow"><span>${o.from==acc.name?L`<b>${who(o.from)}</b> owe <b>${who(o.to,L('you'))}</b>`:L`<b>${who(o.from)}</b> owes <b>${who(o.to,L('you'))}</b>`}</span>${M(o.a)}</p>`).join(''):`<p>${L('You are even.')}</p>`}${any?`<p class="dim">${p.map(n=>L`${who(n)} paid ${M(paid[n],eur0)}`).join(', ')}.</p>`:''}</section>`;
 }
 const checked=at=>{const d=at.slice(0,10),n=C.daysSince(d);return n<1?L('done today'):n<2?L('done yesterday'):L`${n} {0|day|days} ago`};
-// like the first page of a bank app: the balance and the newest payments
-function account_(){
-  if(!isCur())return '';const b=doc().set.bal,l=C.latest(doc()),un=C.cents(C.unpaid(doc(),S.key,mon())+C.loansDue(doc(),mon()).reduce((t,r)=>t+per(r),0)),v=C.inAccount(doc()),kp=C.kept(doc(),mon());
-  return `<section class="acct"><h2>${L('In my account')}</h2>${!b||S.balEdit?`<label class="line"><input class="fld num wide" data-bal value="${b?num(v):''}" placeholder="0" inputmode="decimal" aria-label="${L('Money in my account now')}"><button class="btn" data-balok>${L('Done')}</button></label><p class="dim">${b?L('Copy the balance from your bank. Škrečkuj finds what is missing and asks where it went.'):L('Copy the balance from your bank. Škrečkuj keeps counting from there.')}</p>`:`<strong class="${v<0?'bad':''}">${M(v)}</strong>${un?`<p class="dim">${L`${M(v-un)} after the bills still to come.`}</p>`:''}${kp?`<p class="dim">${doc().set.sav?.away?L`${M(kp)} goes to savings on ${short(day(C.moveDay(doc(),S.key)))}.`:L`${M(kp)} of it is your savings.`}</p>`:''}<button class="b balb" data-baledit>${ic('coins')}${L('Type my balance')}<small>${checked(b.at)}</small></button>`}${l.length?`<div class="pays">${l.map(e=>`<button data-item="spend:${e.r.id}"><span class="pi">${icon('spend',e.r)}</span><span><b>${esc(e.n||nm(e.r))||L('No name')}</b><small>${e.n?esc(nm(e.r))+' · ':''}${e.d==C.dayBack(0)?L('Today'):e.d==C.dayBack(1)?L('Yesterday'):short(day(e.d))}</small></span>${e.a<0?`<span class="acc">+${M(-e.a)}</span>`:`<span>−${M(e.a)}</span>`}</button>`).join('')}</div><a class="b allp" href="#pays">${L('All payments')}${ic('right')}</a>`:''}</section>`;
+// one line under the wallet: what is in the account, and a box to type it
+function balance(){
+  if(!isCur())return '';const b=doc().set.bal,un=C.cents(C.unpaid(doc(),S.key,mon())+C.loansDue(doc(),mon()).reduce((t,r)=>t+per(r),0)),v=C.inAccount(doc()),kp=C.kept(doc(),mon());
+  return S.balEdit?`<div class="myb"><label class="line"><input class="fld num wide" data-bal value="${b?num(v):''}" placeholder="0" inputmode="decimal" aria-label="${L('Money in my account now')}"><button class="b" data-balok>${L('Done')}</button></label><p class="dim">${b?L('Copy the balance from your bank. Škrečkuj finds what is missing and asks where it went.'):L('Copy the balance from your bank. Škrečkuj keeps counting from there.')}</p></div>`
+    :`<button class="myb balb" data-baledit>${ic('coins')}${b?`<span>${L('In my account')}<small>${un?L`${M(v-un)} after the bills still to come.`:checked(b.at)}</small>${kp?`<small>${doc().set.sav?.away?L`${M(kp)} goes to savings on ${short(day(C.moveDay(doc(),S.key)))}.`:L`${M(kp)} of it is your savings.`}</small>`:''}</span><b class="${v<0?'bad':''}">${M(v)}</b>`:`<span>${L('Type my balance')}</span>`}${ic('pen')}</button>`;
+}
+// the newest payments, once there are any
+function newest(){
+  const l=isCur()?C.latest(doc()):[];
+  return !l.length?'':`<section class="acct"><h2>${L('Payments')}</h2><div class="pays">${l.map(e=>`<button data-item="spend:${e.r.id}"><span class="pi">${icon('spend',e.r)}</span><span><b>${esc(e.n||nm(e.r))||L('No name')}</b><small>${e.n?esc(nm(e.r))+' · ':''}${e.d==C.dayBack(0)?L('Today'):e.d==C.dayBack(1)?L('Yesterday'):short(day(e.d))}</small></span>${e.a<0?`<span class="acc">+${M(-e.a)}</span>`:`<span>−${M(e.a)}</span>`}</button>`).join('')}</div><a class="b allp" href="#pays">${L('All payments')}${ic('right')}</a></section>`;
 }
 const freeBtn=(d,c,t,l)=>{const on=doc().free?.[d];return `<button class="${c} ${on?'on':''}" data-free="${d}" aria-pressed="${!!on}" title="${on?L('Nothing spent'):L('Click if you spent nothing')}" aria-label="${L`${l}: nothing spent`}">${t}</button>`};
 function free(){
@@ -143,8 +149,8 @@ function map(){
 }
 const VIEWS=[['list','rows',L('List'),list],['prio','prio',L('Priority'),prio],['cal','month',L('Calendar'),cal],['map','map',L('Money map'),map]];
 function note(){
-  const k=C.shift(cur_(),-1),m=doc().months[k];if(!isCur()||!m||m.closed||!sum(m,'in'))return '';
-  const l=left(m);return `<div class="note"><span>${l<0?L`${title(k)} is done. It ended ${M(-l)} short.`:L`${title(k)} is done. ${M(l)} is left over.`}</span><a href="#recap">${L('See how it went')}</a></div>`;
+  const k=C.shift(cur_(),-1),m=doc().months[k];if(!isCur()||!m||m.closed||!sum(m,'in')||look.noted==k||C.tod(doc(),S.key)>4)return ''; // only the first five days
+  const l=left(m);return `<div class="note"><span>${l<0?L`${title(k)} is done. It ended ${M(-l)} short.`:L`${title(k)} is done. ${M(l)} is left over.`}</span><a href="#recap">${L('See how it went')}</a><button class="b" data-noteoff aria-label="${L('Close')}" title="${L('Close')}">${ic('x')}</button></div>`;
 }
 // once a week: is the balance still right?
 function ask(){
@@ -161,7 +167,7 @@ function month(){
   if(simple())look.view='list';
   const v=look.view=VIEWS.some(x=>x[0]==look.view)?look.view:'list',first=Object.keys(doc().months).sort()[0]||cur_(),y=S.key.slice(0,4);
   return `<div class="pane v-${v}"><header><div class="seg"><button class="b" data-mo="-1" ${S.key<=first?'disabled':''} aria-label="${L('Month before')}">${ic('left')}</button><button class="b" data-mo="1" ${S.key>=C.shift(cur_(),12)?'disabled':''} aria-label="${L('Next month')}">${ic('right')}</button></div><h1>${title(S.key)}${y==cur_().slice(0,4)?'':` ${y}`}</h1><span class="when">${range(doc(),S.key)}</span>${simple()?'':`<div class="seg vs push" role="group" aria-label="${L('View')}">${VIEWS.map(([k,i,n])=>`<button class="b ${k==v?'on':''}" data-view="${k}" aria-pressed="${k==v}" aria-label="${n}" title="${n}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`}${find(simple()?'push':'')}${eye()}</header>${S.key==cur_()?'':bkl('now',title(cur_()))}${note()||homeTip()}${ask()}${VIEWS.find(x=>x[0]==v)[3]()}</div>
-<aside class="${v=='cal'?'nar':''}"><div class="wb">${wallet()}${spentBtn()}${quick()}</div>${v=='cal'?sec('spend'):`${account_()}<section class="cm"><h2>${L('Coming up')}</h2>${coming()}</section>${owe()}${simple()?'':`${free()}<section class="bs"><h2>${L('Budget split')}</h2>${split()}</section>`}`}</aside>`;
+<aside class="${v=='cal'?'nar':''}"><div class="wb">${wallet()}${spentBtn()}${balance()}</div>${v=='cal'?sec('spend'):`<section class="cm"><h2>${L('Coming up')}</h2>${coming()}</section>${newest()}${owe()}${simple()?'':`${free()}<section class="bs"><h2>${L('Budget split')}</h2>${split()}</section>`}`}</aside>`;
 }
 
 /* ---- a card with one big number ---- */
@@ -373,13 +379,13 @@ ${'Notification'in window?`<h2>${L('Bill reminders')}</h2><label class="line"><i
 const langs=()=>`<div class="seg vs fit" role="group" aria-label="${L('Language')}">${Object.entries(LANGS).map(([k,n])=>`<button class="b ${k==lang?'on':''}" data-lang="${k}" lang="${k}" aria-pressed="${k==lang}"><span>${n}</span></button>`).join('')}</div>`;
 
 /* ---- I just spent ---- */
-export const spentBtn=()=>isCur()?`<div class="sbs"><a class="btn sbtn" href="#spent">${ic('plus')}<span>${L('I just spent')}</span></a><button class="btn scanb" data-scan aria-label="${L('Scan a receipt')}" title="${L('Scan a receipt')}">${ic('scan')}</button></div>`:'';
+export const spentBtn=()=>isCur()?`<div class="sbs"><a class="btn sbtn" href="#spent">${ic('plus')}<span>${L('I just spent')}</span></a></div>`:'';
 // one line: "lidl 24"
 export function quickOut(){
   const q=S.quick?.trim()?C.quick(doc(),S.quick):null;if(!q?.a)return '';const to=mon().spend.find(r=>r.id==q.to);
   return `<button class="btn" data-qadd title="${to?L('Add'):L('Pick where it goes')}">${to?`${icon('spend',to)}<span>${esc(nm(to))||L('No name')}</span>`:`${ic('plus')}<span>${L('Where to?')}</span>`}${M(q.a)}</button>`;
 }
-const quick=(say=L`Or type: lidl ${some()}`)=>isCur()?`<div class="qk"><input class="fld" data-quick value="${esc(S.quick||'')}" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${say}" aria-label="${L('What you bought and how much it was')}"><div id="qo">${quickOut()}</div></div>`:'';
+const quick=say=>isCur()?`<div class="qk"><input class="fld" data-quick value="${esc(S.quick||'')}" maxlength="100" autocomplete="off" enterkeyhint="done" placeholder="${say}" aria-label="${L('What you bought and how much it was')}"><div id="qo">${quickOut()}</div></div>`:'';
 // what the receipt reader is doing, or what it found
 export const scanBox=s=>!s.scan?`<button class="scan" data-scan>${ic('scan')}<span><b>${L('Scan a receipt')}</b><small>${L('Škrečkuj fills in the rest')}</small></span></button>`:s.scan=='busy'?`<div class="scan busy" role="status"><span><b>${L('Reading the receipt…')}</b><small>${L('The picture stays on this device.')}</small><span class="track"><i style="width:${Math.round((s.done||0)*100)}%"></i></span></span></div>`:`<div class="scan ${s.scan}" role="status">${s.thumb?`<img src="${s.thumb}" alt="">`:ic('scan')}<span><b>${s.scan=='ok'?L('Got it. Is it right?'):s.fx?L`This receipt is in ${s.fx[1]}, not in ${sign()}.`:s.scan=='maybe'?L('Check the amount, please.'):L('I can’t read this one.')}</b><small>${s.scan=='no'?L('Type it in, or try a sharper photo.'):s.fx?L`It says ${s.fx[0]}. Type how much that is in ${sign()}.`:L('Read from your receipt')}</small></span><button class="b" data-scan>${L('Another photo')}</button></div>`;
 // under “What was it?”: names from before, and one button when Škrečkuj knows the place
