@@ -160,6 +160,13 @@ C.clock.now=ck}
 // a row nobody filled in
 {const d=C.clean({set:{cur:'EUR',pay:15},months:{'2026-11':{bills:[{id:'c',n:'Old',a:5}]},'2026-12':{in:[{id:'a',n:'',a:0},{id:'b',n:'Pay',a:0}],bills:[{id:'c',n:'',a:0},{id:'e',n:'',a:3}],spend:[{id:'f',n:'',a:0,l:50},{id:'h',n:' ',a:0}],save:[{id:'g',n:'',a:0},{id:'i',n:'',a:0}]}},goals:{g:{kind:'save',target:100}}});
 eq(C.blanks(d,'2026-12'),['a','h','i']);eq(C.blanks(d,'2026-12','a'),['h','i'],'not the one being typed in');eq(C.blanks(d,'2027-01'),[])}
+// what was left goes into savings, and the month in short
+{const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,28,12);
+const mk=away=>{const d=C.clean({set:{cur:'EUR',pay:15,sav:{k:'2026-12',away}},months:{'2026-11':{in:[{id:'s',n:'Salary',a:2000}],bills:[{id:'r',n:'Rent',a:800,paid:true}],spend:[{id:'f',n:'Food',a:300,log:[{id:'x',d:'2026-11-20',a:90,n:'Lidl'},{id:'y',d:'2026-11-21',a:30}]},{id:'t',n:'Bus',a:20}],save:[{id:'sav',n:'Savings',a:100}]},'2026-10':{bills:[{id:'r',n:'Rent',a:800}],spend:[{id:'f',n:'Food',a:250},{id:'t',n:'Bus',a:60}]},'2026-12':{in:[{id:'s',n:'Salary',a:2000}],save:[{id:'sav',n:'Savings',a:100}]}},goals:{}});C.setBal(d,1000);return d},all=d=>[C.inAccount(d),C.canSpend(d,'2026-12'),C.saved(d,'sav')];
+let d=mk(false);eq(all(d),[1000,900,200]);C.putIn(d,'sav',300);eq(all(d),[1000,600,500],'left over, kept in the account');eq(C.clean(d),d);C.takeOut(d,'sav',400);eq(all(d),[1000,1000,100]);
+d=mk(true);C.putIn(d,'sav',300);eq(all(d),[700,700,500],'left over, sent away');
+const x=C.recap(d,'2026-11');eq([x.out,x.was,x.in,x.up.r.id,x.up.by,x.down.r.id,x.down.by,x.top.e.n],[1120,1110,100,'f',50,'t',-40,'Lidl']);eq([C.recap(d,'2026-10').was,C.recap(d,'2026-10').up],[null,null]);
+C.clock.now=ck}
 // receipts: from the text to the payment
 {const {parse}=await import('../site/js/receipt.js'),T='2026-12-28',f=(t,...w)=>{const x=parse(t,T);eq([x.a,x.sure,x.n,x.d],w,t)};
 f('LIDL SLOVENSKO\nRožok 10 x 0,09 0,90 A\nMEDZISÚČET 10,03\nZĽAVA -1,00\nSPOLU EUR 9,03\nPlatobná karta 9,03\nDPH 1,44\n22.12.2026 17:42',9.03,true,'Lidl','2026-12-22');

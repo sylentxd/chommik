@@ -30,7 +30,7 @@ export function clean(d){
   const s=d.set||{},o=emptyDoc(Object.hasOwn(CURS,s.cur)?s.cur:'EUR',int(s.pay,1,28)||1);
   o.set.rem=!!s.rem;o.set.early=EARLY[s.early]?+s.early:1;
   if(s.bal&&/^\d{4}-\d\d-\d\d$/.test(s.bal.at))o.set.bal={a:money(s.bal.a),at:s.bal.at,...(Number.isFinite(s.bal.o)?{o:money(s.bal.o)}:{})};
-  if(s.sav&&KEY.test(s.sav.k)){const v=s.sav,mv=v.mv;o.set.sav={k:v.k,...(v.away===true?{away:true}:{}),...(int(v.d,1,31)?{d:int(v.d,1,31)}:{}),...(amount(v.out)?{out:amount(v.out)}:{}),...(KEY.test(v.done)?{done:v.done}:{}),...(mv&&/^\d{4}-\d\d-\d\d$/.test(mv.at)&&KEY.test(mv.k)?{mv:{at:mv.at,a:amount(mv.a),k:mv.k,out:amount(mv.out)}}:{})}}
+  if(s.sav&&KEY.test(s.sav.k)){const v=s.sav,mv=v.mv;o.set.sav={k:v.k,...(v.away===true?{away:true}:{}),...(int(v.d,1,31)?{d:int(v.d,1,31)}:{}),...(money(v.out)?{out:money(v.out)}:{}),...(KEY.test(v.done)?{done:v.done}:{}),...(mv&&/^\d{4}-\d\d-\d\d$/.test(mv.at)&&KEY.test(mv.k)?{mv:{at:mv.at,a:amount(mv.a),k:mv.k,out:amount(mv.out)}}:{})}}
   for(const k of Object.keys(d.months||{}).filter(k=>KEY.test(k)).sort()){
     const m=o.months[k]=emptyMonth(),src=d.months[k]||{},ids=new Set;
     for(const g of GROUPS)for(const r of Array.isArray(src[g])?src[g]:[]){
@@ -198,6 +198,17 @@ export function setDay(doc,d){
   if(s.away&&s.mv?.at==dayBack(0)){setAway(doc,false);put();setAway(doc,true);return}
   const was=s.away&&!kept(doc),now=inAccount(doc);put();
   if(was&&kept(doc)){s.done=k;if(doc.set.bal)setBal(doc,now)}
+}
+// what was left of a month goes into savings: out of the account, or kept in it
+export function putIn(doc,id,x){
+  const s=doc.set.sav??={k:curKey(doc)},g=goal(doc,id);doc.goals[id]={...g,start:cents(g.start+x)};
+  if(!s.away)s.out=cents((s.out||0)-x);else if(doc.set.bal)doc.set.bal.a=cents(doc.set.bal.a-x);
+}
+// the month in short: the row that went up most, the one that went down most, and the biggest single payment
+export function recap(doc,k){
+  const m=doc.months[k],p=doc.months[shift(k,-1)],out=m=>m?cents(sum(m,'bills')+sum(m,'spend')):null,ch=p?[...new Map([...p.spend,...m.spend].map(r=>[r.id,r])).values()].map(r=>({r,by:cents((m.spend.find(x=>x.id==r.id)?.a||0)-(p.spend.find(x=>x.id==r.id)?.a||0))})):[];
+  const best=f=>ch.filter(x=>f*x.by>=1).sort((a,b)=>f*(b.by-a.by))[0]||null,top=m.spend.flatMap(r=>(r.log||[]).map(e=>({r,e}))).sort((a,b)=>b.e.a-a.e.a)[0]||null;
+  return {out:out(m),was:out(p),in:puts(doc,m),up:best(1),down:best(-1),top};
 }
 // money taken out of savings can be spent again
 export function takeOut(doc,id,x){

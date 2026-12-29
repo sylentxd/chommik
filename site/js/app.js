@@ -245,7 +245,7 @@ const DO={
     edit((m,doc)=>{
       doc.months[k].closed={to:v,a:l};
       if(v=='carry')m[l>0?'in':'bills'].push({id:'left-'+k,n:l>0?L`Left from ${title(k)}`:L`Short from ${title(k)}`,a:Math.abs(l),f:'once',...(l>0?{}:{p:1,paid:true})});
-      else if(v!='none'){const g=C.goal(doc,v);doc.goals[v]={...g,start:g.start+l}}
+      else if(v!='none')C.putIn(doc,v,l)
     });S.choice='';render();
   },
   start:()=>{
