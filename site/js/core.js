@@ -158,9 +158,14 @@ export function inAccount(doc){
   const k=keyOf(doc,b.at),today=dayBack(0);let come=0;
   for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc)))for(const r of doc.months[x].in){const o=r.id.startsWith('left-')?null:inDay(doc,x,r);if(o==null)continue;const d=dayAt(doc,x,o);if(d>b.at&&d<=today)come+=r.a}
   come+=weeks(doc,daysSince(b.at));
+  for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc)))for(const r of loans(doc,doc.months[x])){const d=loanDay(doc,x,r);if(d>b.at&&d<=today)come-=per(r)}
   if(doc.set.sav?.away)for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc))){const d=moveDay(doc,x);if(x!=doc.set.sav.done&&d>b.at&&d<=today)come-=puts(doc,doc.months[x])}
   return cents(b.a-goneSince(doc,k,b.at)+b.o+come);
 }
+/* ---- loan payments: they leave the account on their day (payday when none is typed), without a tick ---- */
+const loans=(doc,m)=>m?m.save.filter(r=>isLoan(doc,r)):[],loanDay=(doc,k,r)=>dayAt(doc,k,ord(doc,k,r.d||doc.set.pay));
+export const loansDue=(doc,m=monthAt(doc,curKey(doc)))=>loans(doc,m).filter(r=>r.a&&loanDay(doc,curKey(doc),r)>dayBack(0));
+const owing=(doc,m)=>cents(loansDue(doc,m).reduce((t,r)=>t+per(r),0));
 /* ---- savings: every month an amount is put aside. It stays in the account and is kept out of what can be spent (set.sav.k: since
    which month), or with set.sav.away it goes to another account on its day ---- */
 const puts=(doc,m)=>m?sum(m,'save',r=>!isLoan(doc,r)):0;
@@ -214,7 +219,7 @@ export function already(doc,was){const b=doc.set.bal;if(was!=null&&b?.o!=null&&b
 // what can really be spent: never more than the account holds after the bills still to come. Income with a day ahead counts too
 export function canSpend(doc,k,m=doc.months[k]){
   const l=left(m);if(l<0||k!=curKey(doc)||!doc.set.bal||doc.set.bal.o==null&&keyOf(doc,doc.set.bal.at)!=k)return l;
-  const has=cents(inAccount(doc)+toCome(doc,k,m)-unpaid(doc,k,m));
+  const has=cents(inAccount(doc)+toCome(doc,k,m)-unpaid(doc,k,m)-owing(doc,m));
   // the bills come first: savings can bring it down to 0, never below
   return Math.min(l,has<0?has:Math.max(0,cents(has-kept(doc,m))));
 }
@@ -276,7 +281,7 @@ export function ahead(doc,n=12){
     const k=shift(cur,i),m=monthAt(doc,k);let into=0,outof=0;
     if(!i){ // only what is still to come this month
       into=toCome(doc,k,m);
-      outof=m.bills.reduce((s,r)=>s+(r.paid?0:cash(doc,k,r)),0)+m.spend.reduce((s,r)=>s+Math.max(0,(r.l||0)-r.a),0)+kept(doc,m);
+      outof=m.bills.reduce((s,r)=>s+(r.paid?0:cash(doc,k,r)),0)+m.spend.reduce((s,r)=>s+Math.max(0,(r.l||0)-r.a),0)+kept(doc,m)+owing(doc,m);
     }else{
       into=m.in.reduce((s,r)=>s+cash(doc,k,r),0);
       outof=m.bills.reduce((s,r)=>s+cash(doc,k,r),0)+m.spend.reduce((s,r)=>s+Math.max(r.a,usual(doc,k,r)),0)+sum(m,'save');

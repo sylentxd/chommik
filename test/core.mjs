@@ -150,6 +150,13 @@ at(2026,12,28);d=mk(1500);C.putAside(d,200);C.setAway(d,true);eq(all(d),[1300,50
 at(2026,12,28);d=mk(1500);C.putAside(d,200);C.setAway(d,true);C.setDay(d,5);eq(all(d),[1500,500,200],'switch first, then the day');
 at(2026,12,28);d=mk(1500);C.putAside(d,200);d.set.sav.away=true;C.setBal(d,1300);eq(all(d),[1300,500,200]);C.setDay(d,5);eq(all(d),[1300,500,200],'went out already this month');eq(C.clean(d),d);at(2027,1,6);eq(all(d),[1300,500,200]);
 C.clock.now=ck}
+// a loan payment leaves the account on its day
+{const ck=C.clock.now,at=(y,m,d)=>C.clock.now=()=>new Date(y,m-1,d,12);at(2026,12,28);
+const mk=day=>{const d=C.clean({set:{cur:'EUR',pay:15},months:{'2026-12':{in:[{id:'s',n:'Salary',a:2000,d:15}],bills:[{id:'r',n:'Rent',a:800,d:2}],spend:[],save:[{id:'l',n:'Car',a:160,d:day}]}},goals:{l:{kind:'loan',start:3200,at:'2026-11'}}});C.setBal(d,1200);return d},all=d=>[C.inAccount(d),C.canSpend(d,C.curKey(d))];
+let d=mk(5);eq(all(d),[1200,240],'not paid yet');eq(C.ahead(d)[0].b,240);at(2027,1,6);eq(all(d),[1040,240],'paid on its day');C.setBal(d,1040);eq(all(d),[1040,240],'the typed balance has it');
+at(2027,1,16);d.months['2026-12'].bills[0].paid=true;d.months['2027-01']=C.copyMonth(d,'2027-01');C.setBal(d,1500);eq(all(d),[1500,540],'the next month');
+at(2026,12,28);d=mk();eq(all(d),[1200,400],'no day: it went out on payday');at(2027,1,16);d.months['2027-01']=C.copyMonth(d,'2027-01');eq(C.inAccount(d),1200+2000-160);eq(C.clean(d),d);
+C.clock.now=ck}
 // receipts: from the text to the payment
 {const {parse}=await import('../site/js/receipt.js'),T='2026-12-28',f=(t,...w)=>{const x=parse(t,T);eq([x.a,x.sure,x.n,x.d],w,t)};
 f('LIDL SLOVENSKO\nRožok 10 x 0,09 0,90 A\nMEDZISÚČET 10,03\nZĽAVA -1,00\nSPOLU EUR 9,03\nPlatobná karta 9,03\nDPH 1,44\n22.12.2026 17:42',9.03,true,'Lidl','2026-12-22');
