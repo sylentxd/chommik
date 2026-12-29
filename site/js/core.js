@@ -30,6 +30,7 @@ export function clean(d){
   const s=d.set||{},o=emptyDoc(Object.hasOwn(CURS,s.cur)?s.cur:'EUR',int(s.pay,1,28)||1);
   o.set.rem=!!s.rem;o.set.early=EARLY[s.early]?+s.early:1;
   if(s.bal&&/^\d{4}-\d\d-\d\d$/.test(s.bal.at))o.set.bal={a:money(s.bal.a),at:s.bal.at,...(Number.isFinite(s.bal.o)?{o:money(s.bal.o)}:{})};
+  if(s.sav&&KEY.test(s.sav.k)){const v=s.sav,mv=v.mv;o.set.sav={k:v.k,...(v.away===true?{away:true}:{}),...(int(v.d,1,31)?{d:int(v.d,1,31)}:{}),...(amount(v.out)?{out:amount(v.out)}:{}),...(KEY.test(v.done)?{done:v.done}:{}),...(mv&&/^\d{4}-\d\d-\d\d$/.test(mv.at)&&KEY.test(mv.k)?{mv:{at:mv.at,a:amount(mv.a),k:mv.k,out:amount(mv.out)}}:{})}}
   for(const k of Object.keys(d.months||{}).filter(k=>KEY.test(k)).sort()){
     const m=o.months[k]=emptyMonth(),src=d.months[k]||{},ids=new Set;
     for(const g of GROUPS)for(const r of Array.isArray(src[g])?src[g]:[]){
@@ -41,6 +42,7 @@ export function clean(d){
       if(g!='in')x.p=int(r.p,1,3)||(g=='spend'?3:2);
       if(int(r.d,1,31))x.d=int(r.d,1,31);
       if(int(r.m,1,12))x.m=int(r.m,1,12);
+      if(g=='save'&&Number.isFinite(r.was))x.was=amount(r.was);
       if(g=='spend'&&amount(r.l))x.l=amount(r.l);
       if(g=='spend'&&Array.isArray(r.log)){const l=r.log.filter(e=>e&&typeof e=='object'&&ID.test(e.id)&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&Number.isFinite(e.a)&&e.a&&Math.abs(e.a)<=1e12).slice(-300).map(e=>({id:e.id,d:e.d,a:cents(e.a),...(e.n?{n:String(e.n).slice(0,80)}:{})}));if(l.length)x.log=l}
       if((g=='bills'||g=='spend')&&typeof r.by=='string'&&r.by)x.by=r.by.slice(0,24);
@@ -111,7 +113,7 @@ export function copyMonth(doc,k){
   const past=before(doc,k),from=doc.months[past.at(-1)],m=emptyMonth();
   if(!from)return m;
   for(const g of GROUPS)m[g]=from[g].filter(r=>r.f!='once').map(r=>{
-    const {paid,est,log,held,...x}=r;
+    const {paid,est,log,held,was,...x}=r;if(was!=null)x.a=was;
     if(g=='spend')x.a=0;
     if(r.chg){const l=past.slice(-3).map(p=>doc.months[p].bills.find(y=>y.id==r.id)?.a).filter(Boolean);x.est=true;if(l.length)x.a=cents(l.reduce((a,b)=>a+b)/l.length)}
     return x;
@@ -156,7 +158,47 @@ export function inAccount(doc){
   const k=keyOf(doc,b.at),today=dayBack(0);let come=0;
   for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc)))for(const r of doc.months[x].in){const o=r.id.startsWith('left-')?null:inDay(doc,x,r);if(o==null)continue;const d=dayAt(doc,x,o);if(d>b.at&&d<=today)come+=r.a}
   come+=weeks(doc,daysSince(b.at));
+  if(doc.set.sav?.away)for(const x of Object.keys(doc.months).filter(x=>x>=k&&x<=curKey(doc))){const d=moveDay(doc,x);if(x!=doc.set.sav.done&&d>b.at&&d<=today)come-=puts(doc,doc.months[x])}
   return cents(b.a-goneSince(doc,k,b.at)+b.o+come);
+}
+/* ---- savings: every month an amount is put aside. It stays in the account and is kept out of what can be spent (set.sav.k: since
+   which month), or with set.sav.away it goes to another account on its day ---- */
+const puts=(doc,m)=>m?sum(m,'save',r=>!isLoan(doc,r)):0;
+export const moveDay=(doc,k)=>dayAt(doc,k,ord(doc,k,doc.set.sav?.d||doc.set.pay));
+// savings that are in the account now and must not be spent
+export function kept(doc,m=monthAt(doc,curKey(doc))){
+  const k=curKey(doc),s=doc.set.sav||{k};
+  if(s.away)return s.done!=k&&moveDay(doc,k)>dayBack(0)?puts(doc,m):0;
+  return Math.max(0,cents(Object.keys(doc.months).filter(x=>x>=s.k&&x<k).reduce((t,x)=>t+puts(doc,doc.months[x]),k>=s.k?puts(doc,m):0)-(s.out||0)));
+}
+// v each month, or with once only this month. The row has the same id everywhere, so two devices never make two
+export function putAside(doc,v,once){
+  const k=curKey(doc),m=doc.months[k]??=copyMonth(doc,k);let r=m.save.find(r=>r.id=='sav');doc.set.sav??={k};
+  if(!r)m.save.unshift(r={id:'sav',n:'Savings',a:0,f:'monthly',p:2});r.f='monthly';
+  if(once)r.was??=r.a;else if(r.was!=null)r.was=v;
+  if(once||r.was==null)r.a=v;if(r.was==r.a)delete r.was;
+}
+export function setAway(doc,on){
+  const k=curKey(doc),s=doc.set.sav??={k},b=doc.set.bal,pot=kept(doc),today=dayBack(0);if(!!s.away==!!on)return;
+  if(on){ // what was put aside until now goes there today
+    s.away=true;const a=Math.max(0,cents(pot-kept(doc)));s.mv={at:today,a,k:s.k,out:s.out||0};delete s.out;if(b){delete s.away;const now=inAccount(doc);s.away=true;setBal(doc,now-a)}
+  }else{
+    const now=inAccount(doc),gone=!pot,mv=s.mv;delete s.away;delete s.mv;delete s.done;
+    if(mv?.at==today){s.k=mv.k;if(mv.out)s.out=mv.out;if(b)setBal(doc,now+mv.a)}else s.k=gone?shift(k,1):k;
+  }
+}
+// another day to send it. What went out this month already doesn't go again
+export function setDay(doc,d){
+  const k=curKey(doc),s=doc.set.sav??={k},put=()=>{if(d)s.d=d;else delete s.d};
+  if(s.away&&s.mv?.at==dayBack(0)){setAway(doc,false);put();setAway(doc,true);return}
+  const was=s.away&&!kept(doc),now=inAccount(doc);put();
+  if(was&&kept(doc)){s.done=k;if(doc.set.bal)setBal(doc,now)}
+}
+// money taken out of savings can be spent again
+export function takeOut(doc,id,x){
+  const k=curKey(doc),m=doc.months[k]??=copyMonth(doc,k),has=saved(doc,id),s=doc.set.sav??={k};x=cents(Math.min(x,has));if(!(x>0))return 0;
+  if(s.away){if(doc.set.bal)doc.set.bal.a=cents(doc.set.bal.a+x)}else s.out=cents((s.out||0)+Math.min(x,kept(doc)));
+  doc.goals[id]={...goal(doc,id),start:cents(has-x),at:k};m.in.push({id:'left-sav-'+uid().slice(0,12),n:'From savings',a:x,f:'once'});return x;
 }
 // the day some pay comes. Without a day it counts from payday on; weekly pay is counted in weeks since the balance was typed
 const inDay=(doc,k,r)=>r.d||r.f=='weekly'||r.f=='yearly'?due(doc,k,r):0;
@@ -172,7 +214,9 @@ export function already(doc,was){const b=doc.set.bal;if(was!=null&&b?.o!=null&&b
 // what can really be spent: never more than the account holds after the bills still to come. Income with a day ahead counts too
 export function canSpend(doc,k,m=doc.months[k]){
   const l=left(m);if(l<0||k!=curKey(doc)||!doc.set.bal||doc.set.bal.o==null&&keyOf(doc,doc.set.bal.at)!=k)return l;
-  return Math.min(l,cents(inAccount(doc)+toCome(doc,k,m)-unpaid(doc,k,m)));
+  const has=cents(inAccount(doc)+toCome(doc,k,m)-unpaid(doc,k,m));
+  // the bills come first: savings can bring it down to 0, never below
+  return Math.min(l,has<0?has:Math.max(0,cents(has-kept(doc,m))));
 }
 // money that went (or came) without being typed in. The typed balance has it already, so it is set again after
 export function found(doc,{bill,to,a,n,more,note=''},bal){
@@ -232,7 +276,7 @@ export function ahead(doc,n=12){
     const k=shift(cur,i),m=monthAt(doc,k);let into=0,outof=0;
     if(!i){ // only what is still to come this month
       into=toCome(doc,k,m);
-      outof=m.bills.reduce((s,r)=>s+(r.paid?0:cash(doc,k,r)),0)+m.spend.reduce((s,r)=>s+Math.max(0,(r.l||0)-r.a),0);
+      outof=m.bills.reduce((s,r)=>s+(r.paid?0:cash(doc,k,r)),0)+m.spend.reduce((s,r)=>s+Math.max(0,(r.l||0)-r.a),0)+kept(doc,m);
     }else{
       into=m.in.reduce((s,r)=>s+cash(doc,k,r),0);
       outof=m.bills.reduce((s,r)=>s+cash(doc,k,r),0)+m.spend.reduce((s,r)=>s+Math.max(r.a,usual(doc,k,r)),0)+sum(m,'save');

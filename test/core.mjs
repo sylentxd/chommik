@@ -31,7 +31,7 @@ eq(C.mustPay(doc,'2026-12'),60+35+380+160);
 
 // ahead: this month only what is still to come, the yearly bill once
 doc.set.bal={a:1000,at:'2026-12-27'};
-{const a=C.ahead(doc,13);eq(a[0].b,1000-60-420-52-380);eq(a[1].out,60+52+380+310);eq(a[12].out,60+52+380+310+420)}
+{const a=C.ahead(doc,13);eq(a[0].b,1000-60-420-52-380-150);eq(a[1].out,60+52+380+310);eq(a[12].out,60+52+380+310+420)}
 
 // merging
 const b={months:{x:{in:[{id:'1',a:1},{id:'2',a:2},{id:'3',a:3}]}},s:1};
@@ -138,6 +138,18 @@ eq(C.autoPay(d).map(r=>r.id),['a','b']);eq(m.bills.map(r=>!!r.paid),[true,true,f
 eq(C.autoPay(d),[]);m.bills[1].paid=false;m.bills[1].held=true;eq(C.autoPay(d),[]);eq(C.clean(d).months['2026-12'].bills[1].held,true);const nx=C.copyMonth(d,'2027-01').bills[1];eq([nx.auto,nx.held,nx.paid],[true,undefined,undefined]);
 eq([C.fast(d,'2026-12',m.spend[0]),C.fast(d,'2026-12',m.spend[1]),C.fast(d,'2026-11',m.spend[0])],[true,false,false]);
 C.spent(d,{to:'g',a:7,d:'2026-12-18',n:'Steam'});const id=m.spend[1].log[0].id;C.respend(d,'2026-12','g',id,{to:'f',a:9,d:'2026-12-19',n:'Lidl'});eq([m.spend[1].a,m.spend[1].log,m.spend[0].a,m.spend[0].log],[30,undefined,69,[{id,d:'2026-12-19',a:9,n:'Lidl'}]]);C.clock.now=ck}
+// money put aside each month: in the same account, or sent to another one
+{const ck=C.clock.now,at=(y,m,d)=>C.clock.now=()=>new Date(y,m-1,d,12);at(2026,12,28);
+const mk=b=>{const d=C.clean({set:{cur:'EUR',pay:15},months:{'2026-12':{in:[{id:'s',n:'Salary',a:2000,d:15}],bills:[{id:'r',n:'Rent',a:800,d:2}],spend:[],save:[]}},goals:{}});C.setBal(d,b);return d},can=d=>C.canSpend(d,C.curKey(d)),all=d=>[C.inAccount(d),can(d),C.saved(d,'sav')],next=(d,k)=>{d.months[k]=C.copyMonth(d,k)};
+let d=mk(1500);eq(can(d),700);C.putAside(d,200);eq(all(d),[1500,500,200],'kept in the account');eq(C.clean(d),d,'nothing gets lost');
+C.putAside(d,0,true);eq([all(d),C.copyMonth(d,'2027-01').save[0].a],[[1500,700,0],200],'skip one month');C.putAside(d,300,true);C.putAside(d,250);eq([d.months['2026-12'].save[0].a,C.copyMonth(d,'2027-01').save[0].a],[300,250]);C.putAside(d,250,true);eq(d.months['2026-12'].save[0].was,undefined);C.putAside(d,200);
+d.months['2026-12'].bills[0].paid=true;at(2027,1,16);next(d,'2027-01');eq(all(d),[2700,1000,400],'the second month: both stay put aside');C.setBal(d,1400);eq(can(d),200,'typed balance has the savings in it');
+eq(C.takeOut(d,'sav',150),150);eq(all(d),[1400,350,250],'taken out, can be spent');eq(C.takeOut(d,'sav',9999),250);eq(all(d),[1400,600,0]);
+at(2026,12,28);d=mk(1500);C.putAside(d,200);d.set.sav.d=5;C.setAway(d,true);eq(all(d),[1500,500,200],'not sent yet');d.months['2026-12'].bills[0].paid=true;at(2027,1,6);eq(all(d),[500,500,200],'sent on its day');eq(C.clean(d),d);at(2027,1,16);next(d,'2027-01');eq(all(d),[2500,1000,400]);
+at(2026,12,28);d=mk(1500);C.putAside(d,200);C.setAway(d,true);eq(all(d),[1300,500,200],'sent today');C.setAway(d,false);eq(all(d),[1500,500,200],'and back');C.setAway(d,true);C.takeOut(d,'sav',50);eq(all(d),[1350,550,150]);
+at(2026,12,28);d=mk(1500);C.putAside(d,200);C.setAway(d,true);C.setDay(d,5);eq(all(d),[1500,500,200],'switch first, then the day');
+at(2026,12,28);d=mk(1500);C.putAside(d,200);d.set.sav.away=true;C.setBal(d,1300);eq(all(d),[1300,500,200]);C.setDay(d,5);eq(all(d),[1300,500,200],'went out already this month');eq(C.clean(d),d);at(2027,1,6);eq(all(d),[1300,500,200]);
+C.clock.now=ck}
 // receipts: from the text to the payment
 {const {parse}=await import('../site/js/receipt.js'),T='2026-12-28',f=(t,...w)=>{const x=parse(t,T);eq([x.a,x.sure,x.n,x.d],w,t)};
 f('LIDL SLOVENSKO\nRožok 10 x 0,09 0,90 A\nMEDZISÚČET 10,03\nZĽAVA -1,00\nSPOLU EUR 9,03\nPlatobná karta 9,03\nDPH 1,44\n22.12.2026 17:42',9.03,true,'Lidl','2026-12-22');

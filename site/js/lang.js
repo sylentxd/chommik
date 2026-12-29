@@ -18,7 +18,7 @@ export function L(s,...v){
   return ((at>=0&&WORDS[k]?.[at])||(touch?k.replace(/\bClick\b/g,'Tap').replace(/\bclick\b/g,'tap'):k)).replace(/\{(\d)(?:\|([^}]*))?\}/g,(_,i,f)=>f?form(v[i],f.split('|')):v[i]);
 }
 // Škrečkuj's own row names (Salary, Food…) follow the language; a name somebody typed (own) stays as it is
-const READY={};for(const k of ['Salary','Rent','Electricity','Internet','Phone','Insurance','Subscriptions','Food','Transport','Fun','Clothes','Health','Kids','Pets','Savings','Rainy day fund','Something else','Extra money','Not sure'])for(const n of [k,...(WORDS[k]||[])])READY[n]??=k;
+const READY={};for(const k of ['Salary','Rent','Electricity','Internet','Phone','Insurance','Subscriptions','Food','Transport','Fun','Clothes','Health','Kids','Pets','Savings','Rainy day fund','Something else','Extra money','From savings','Not sure'])for(const n of [k,...(WORDS[k]||[])])READY[n]??=k;
 export const ready=n=>Object.hasOwn(READY,n)?L(READY[n]):n;
 export const nm=r=>r.own?r.n:/^left-\d{4}-\d\d$/.test(r.id)?(r.p?L`Short from ${title(r.id.slice(5))}`:L`Left from ${title(r.id.slice(5))}`):ready(r.n);
 /* ---- days and months ---- */

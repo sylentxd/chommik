@@ -72,6 +72,7 @@ td .gi{vertical-align:middle;margin-right:12px;--g:var(--bills)}
 .gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}.gl>section{--g:var(--save)}
 .gc{display:flex;flex-direction:column}.gc h2{margin-bottom:14px}.gc h2 .nm{font-size:16px;overflow:hidden;text-overflow:ellipsis}.gc h2 .b{font-weight:400}.gc>small{font-size:14px;color:var(--dim)}.gc>strong{font-size:28px;line-height:1.2;letter-spacing:-.01em}
 .goal.gc .track{flex:none;height:14px;border-radius:14px;margin:16px 0 8px}.gc .track i{border-radius:14px;background:var(--g)}.gc.got .track i{background:var(--in)}.gn{display:flex;justify-content:space-between;gap:10px;color:var(--dim)}.gn b{color:var(--text)}.gc p{margin-top:12px;color:var(--dim)}.gc p b{color:var(--text)}
+.put .line label{min-height:38px}.put .gi{margin-right:2px}
 .gc .line{margin-top:14px;display:grid;gap:8px}.gc .line label{justify-content:space-between}.gc .fld{width:104px;text-align:right}
 .pg.cg .newg{background:none;border:2px dashed var(--line);display:flex;flex-direction:column;gap:10px;justify-content:center;align-items:center}.newg .b{color:var(--text)}
 .cg .ws{grid-template-columns:minmax(0,1fr) 92px auto auto}.cg .jr{grid-template-columns:minmax(0,1fr) auto minmax(60px,1fr) auto}

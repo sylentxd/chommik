@@ -27,7 +27,7 @@ function arrive(){
 
 /* ---- drawing ---- */
 const render=wrap(()=>{
-  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','grip','om','quick','payof','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
+  const h=hash(),f=document.activeElement,sel=f&&['g','id','p','goal','gp','gedit','gap','gapn','gapto','lognote','sp','su','sugo','supick','sulook','suwho','set','wa','off','bal','more','move','view','mo','yr','pr','fold','free','wish','wp','grip','om','quick','put','putaway','take','payof','bk','roomy','simple'].filter(k=>f.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('');
   // typed but not saved yet, while something else redraws the page
   const typed=f&&f.matches('input:not([type=checkbox],[type=radio])')&&f.value!=f.defaultValue?[f.value,f.selectionStart,f.selectionEnd]:null,inApp=app.contains(f),kept=win.open&&lastWin==h?$$('form input',win).map(i=>i.value):null,wy=win.scrollTop;
   document.body.classList.toggle('hide',look.hide);document.body.classList.toggle('roomy',!!look.roomy);
@@ -86,6 +86,9 @@ addEventListener('change',e=>{
     goalEdit(id,d.gp=='kind'?{kind:t.value,...(t.value=='loan'?{start:0,at}:{})}:d.gp=='owed'||d.gp=='saved'?{start:v,at}:{[d.gp]:d.gp=='rate'?Math.min(v,200):v});
     if(d.gp=='kind'&&t.value=='loan'){const r=S.doc.months[S.key].save.find(r=>r.id==id);if(r.p!=1){r.p=1;save()}}
   }
+  else if(d.put){const v=C.parse(t.value);S.key=cur_();edit((m,doc)=>{if(d.put=='d')C.setDay(doc,t.value.trim()?day(t.value,31):0);else C.putAside(doc,v,d.put=='now')})}
+  else if('putaway'in d){S.key=cur_();edit((m,doc)=>C.setAway(doc,t.checked));if(S.doc.set.bal)toast(L`“In my account” is now ${eur(C.inAccount(S.doc))}.`,true)}
+  else if(d.take){let x=0;S.key=cur_();edit((m,doc)=>{x=C.takeOut(doc,d.take,C.parse(t.value))});if(x)toast(L`${eur(x)} taken out of savings. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`,true)}
   else if('surem'in d){if(!S.setup)return;S.setup.rem=t.checked;keepSetup();if(t.checked)allow()}
   else if(d.su){if(!S.setup)return;S.setup[d.su]=d.su=='pay'?+t.value:t.value;keepSetup();if(d.su!='cur'&&d.su!='pay')return}
   else if(d.sp){if(!S.spent)return;S.spent[d.sp]=d.sp=='d'?(t.value&&t.value<=C.dayBack(0)?t.value:C.dayBack(0)):t.value;if(d.sp!='d')return}
@@ -557,6 +560,8 @@ let today='';
 function newDay(){
   if(!S.doc)return;const now=cur_(),d=stamp();
   if(!S.doc.months[now]&&Object.keys(S.doc.months).some(k=>k<now)){S.doc.months[now]=C.copyMonth(S.doc,now);save();S.key=now;later()}
+  // from when savings are counted in the account
+  if(!S.doc.set.sav&&S.doc.months[now]?.save.some(r=>r.a&&C.goal(S.doc,r.id).kind!='loan')){S.doc.set.sav={k:now};save()}
   const l=C.autoPay(S.doc);if(l.length){save();later();toast(l.length==1?L`${nm(l[0])||L('A bill')} paid itself, so it is ticked.`:L`${l.length} {0|bill|bills} paid themselves, so they are ticked.`)}
   if(d!=today){if(today){later()}today=d}
   remind();
