@@ -381,9 +381,14 @@ export function place(doc,p){
     for(const g of l){const r=m[g].find(r=>ok(r,g));if(r)return g+':'+r.id}
   return '';
 }
+// shops that sell everything: up to three rows it could be
+const MIX=[[w('alza|datart|czc|nay|media ?expert|media ?markt|euro rtv|x-?kom|electro ?world'),['game','kid']],[w('allegro|amazon|aliexpress|temu|ebay|mall|olx|vinted|bazos|shein'),['shirt','game','kid']],[w('martinus|panta rhei|empik|knihy dobrovsky|luxor'),['game','kid','gift']],[w('ikea|jysk|obi|hornbach|baumax|castorama|leroy merlin|action|tedi|flying tiger'),['home','kid','game']],[w('notino|douglas'),['heart','shirt','gift']]];
+export function maybe(doc,n,d=dayBack(0)){const s=plain(n||''),l=MIX.find(x=>x[0].test(s))?.[1];if(!l)return [];const m=monthAt(doc,keyOf(doc,d)).spend;return l.map(c=>m.find(r=>cat(r.n)==c)).filter(Boolean)}
 // one line like "lidl 24": what it was, how much, and the spending row it fits
+// people write 1 250,50 with a space, so a space before three numbers belongs to the amount
 export function quick(doc,text){
-  const l=[...text.matchAll(/(^|\s)[€$£]?(\d[\d.,]*(?:\s?\+\s?\d[\d.,]*)*)\s?(?:€|\$|£|eur|euro|usd|gbp|czk|kč|kc|pln|zł|zl|cad)?(?=\s|$)/gi)],end=l.at(-1);
+  text=text.trim();
+  const l=[...text.matchAll(/(^|\s)[€$£]?((?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d[\d.,]*)(?:\s?\+\s?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d[\d.,]*))*)\s?(?:€|\$|£|eur|euro|usd|gbp|czk|kč|kc|pln|zł|zl|cad)?(?=\s|$)/gi)],end=l.at(-1);
   const m=end&&end.index+end[0].length==text.trimEnd().length?end:l[0],a=m?parse(m[2]):0;
   let n=(m?text.slice(0,m.index)+' '+text.slice(m.index+m[0].length):text).replace(/\s+/g,' ').trim();if(!n)return {a,n,to:''};
   const d=dayBack(0),k=known(doc,n),[g,id]=k?['spend',k.id]:place(doc,{n,d,a:-a}).split(':'),to=g=='spend'?id:'';

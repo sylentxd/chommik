@@ -1,6 +1,6 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
-import {S,look,$,$$,esc,eur,num,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
+import {S,look,some,$,$$,esc,eur,num,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
 import {cards,quickOut,PAGES,WINS,EASY,sug,scanBox,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
@@ -139,7 +139,7 @@ function addSpent(to){
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;if(n.edit)return saveSpent();n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
 // "lidl 24" and Enter. When Škrečkuj does not know the place, it asks
 function addQuick(){
-  const q=C.quick(S.doc,S.quick||'');if(!q.a){$('[data-quick]')?.focus();return toast(L('Type how much too, like “lidl 24”.'))}
+  const q=C.quick(S.doc,S.quick||'');if(!q.a){$('[data-quick]')?.focus();return toast(L`Type how much too, like “lidl ${some()}”.`)}
   S.quick='';const i=$('[data-quick]');if(i)i.value='';
   S.spent={a:num(q.a),n:q.n,d:C.dayBack(0)};if(q.to)addSpent(q.to);else go('spent');
 }

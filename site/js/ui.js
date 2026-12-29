@@ -19,6 +19,8 @@ const money=(v,o)=>{const s=nf(cur(),{style:'currency',currency:cur(),currencyDi
 export const eur=v=>money(v),eur0=v=>money(v,{minimumFractionDigits:0,maximumFractionDigits:0});
 export const num=v=>{const d=nf(cur(),{style:'currency',currency:cur()}).resolvedOptions().maximumFractionDigits;return nf(cur(),{minimumFractionDigits:d,maximumFractionDigits:d}).format(v)};
 export const M=(v,f=eur)=>`<span class="m">${esc(f(v))}</span>`;
+// what a small shopping costs, for the examples: 24 crowns would buy nothing
+export const some=()=>({CZK:240,PLN:60})[cur()]||24;
 export const sign=(c=cur())=>nf(c,{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(p=>p.type=='currency').value;
 
 /* ---- the month on screen ---- */
