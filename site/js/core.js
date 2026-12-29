@@ -322,17 +322,17 @@ const PICK=new Set(Object.values(ICONS).flat());
 export const plain=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ł/g,'l');
 const w=s=>new RegExp('\\b('+s+')\\b');
 const CATS=[
-  ['fork',w('eating out|restaurants?|restauracia|restaurace|restauracja|cafe|coffee|kaviaren|mcdonald\\w*|kfc|burger|pizza|pizzeria|bistro|starbucks|costa|subway|wolt|foodora|bolt food|uber eats|deliveroo|just eat|takeaway|fast food|lunch|obed\\w*|pub|bar')],
+  ['fork',w('eating out|restaurants?|restauracia|restaurace|restauracja|cafe|coffee|kaviaren|mcdonald\\w*|kfc|burger|pizza|pizzeria|bistro|starbucks|costa|subway|wolt|foodora|bolt food|uber eats|deliveroo|just eat|takeaway|fast food|lunch|obed\\w*|pub|bar|bufet|jedalen|jidelna|stolowka|hospoda|krcma|kav[aua]|kafe|kaw[ay]|caj|ranajky|snidane|sniadanie|vecera|vecere|kolacja|obiad\\w*|kebab|piv[ao]|piw[ao]|zmrzlina|lody|cukraren|cukrarna|cukiernia|pyszne|glovo|damejidlo|dame jidlo')],
   ['umb',w('rainy|emergency|savings?|uspory|rezerva')],['gift',w('gifts?|presents?|darcek|darek|prezent|christmas')],
   ['bank',w('loans?|credit|debt|uver|pozicka|pujcka|kredyt|lease|leasing')],['shield',w('insurance|poisten\\w*|poistovna|pojist\\w*|ubezpiecz\\w*|allianz|generali|uniqa|kooperativa|axa|pzu')],
-  ['home',w('rent|mortgage|housing|flat|apartment|najom|najem|hypoteka|czynsz|sprava domu|council tax')],['bolt',w('electric\\w*|energy|energie|power|heating|gas|water|elektrin\\w*|plyn|prad|voda|kurenie|zse|sse|innogy|cez|tauron|pge|british gas|octopus')],
+  ['home',w('rent|mortgage|housing|flat|apartment|najom|najem|hypoteka|czynsz|hipoteka|sprava domu|council tax')],['bolt',w('electric\\w*|energy|energie|power|heating|gas|water|elektrin\\w*|plyn|prad|voda|kurenie|zse|sse|vse|spp|eon|enea|energa|ogrzewanie|innogy|cez|tauron|pge|british gas|octopus')],
   ['wifi',w('internet|wifi|broadband|upc')],['phone',w('phone|mobile|mobil|telefon|telekom|orange|o2|vodafone|t-mobile|4ka|play|ee|rogers|bell|telus')],['music',w('spotify|music|deezer|tidal|audible')],
-  ['tv',w('netflix|disney\\+?|hbo|max|tv|youtube|prime video|apple tv|streaming')],['trip',w('trip|holidays?|vacation|travel|hotel|booking|airbnb|dovolenka|dovolena|wakacje|ryanair|wizz air|easyjet')],
-  ['game',w('fun|cinema|kino|games?|steam|playstation|xbox|nintendo|hobby|hobbies|party|zabava|rozrywka')],['gym',w('gym|fitness|sports?|multisport')],
-  ['car',w('car|auto|parking|parkovanie|fuel|petrol|diesel|benzin|shell|omv|slovnaft|orlen|benzina|esso|bp|mol')],['bus',w('bus|train|transport|tram|metro|taxi|uber|bolt|mhd|zssk|cestovanie|doprava|flixbus|regiojet|pkp|tfl|trainline|ztm|dpp|ceske drahy')],
-  ['cart',w('food|grocer\\w*|supermarket|potraviny|jedlo|jidlo|jedzenie|zakupy|lidl|tesco|kaufland|billa|albert|penny|aldi|coop|jednota|fresh|terno|sainsbury\\w*|asda|morrisons|waitrose|biedronka|zabka|carrefour|auchan|rohlik|kosik|walmart|loblaws|sobeys|costco|metro inc|spar|rewe|edeka')],
-  ['shirt',w('clothes|clothing|shoes|oblecenie|obleceni|ubrania|zara|h&m|zalando|c&a|about you|decathlon|deichmann|primark')],['heart',w('health|pharmacy|doctor|dentist|medicine|lekaren|lekarna|apteka|zubar|dr max|benu|boots|rossmann|dm|drogeria')],
-  ['paw',w('pets?|dogs?|cats?|vet|pes|macka')],['kid',w('kids?|child\\w*|school|baby|nursery|toys?|skola|skolka|deti|dzieci')],['work',w('salary|wages?|pay|paycheck|payroll|work|job|bonus|vyplata|wyplata|mzda|plat|wynagrodzenie|pensja|pension')],
+  ['tv',w('netflix|disney\\+?|hbo|(?<!dr\\.? ?)max|tv|youtube|prime video|apple tv|streaming')],['trip',w('trip|holidays?|vacation|travel|hotel|booking|airbnb|dovolenka|dovolena|wakacje|ryanair|wizz air|easyjet')],
+  ['game',w('fun|cinema|kino|games?|steam|playstation|xbox|nintendo|hobby|hobbies|party|zabava|rozrywka|kina|divadlo|teatr|koncert')],['gym',w('gym|fitness|sports?|multisport')],
+  ['car',w('car|auto|parking|parkovanie|fuel|petrol|diesel|benzin|shell|omv|slovnaft|lotos|circle k|nafta|benzyna|paliwo|tankovan\\w*|tankowanie|parkovani|dialnicn\\w*|dalnicni\\w*|orlen|benzina|esso|bp|mol')],['bus',w('bus|train|transport|tram|metro|taxi|uber|bolt|mhd|zssk|dpb|dpmb|pid|litacka|mpk|jakdojade|liftago|hopin|autobus\\w*|vlak\\w*|pociag\\w*|elektricka|tramvaj\\w*|tramwaj|jizdenk\\w*|listok|listky|bilet\\w*|cestovanie|doprava|flixbus|regiojet|pkp|tfl|trainline|ztm|dpp|ceske drahy')],
+  ['cart',w('food|grocer\\w*|supermarket|potraviny|jedlo|jidlo|jedzenie|zakupy|lidl|tesco|kaufland|billa|albert|penny|aldi|coop|jednota|fresh|terno|sainsbury\\w*|asda|cba|milk ?agro|yeme|delia|globus|makro|tamda|hruska|dino|stokrotka|lewiatan|polomarket|leclerc|intermarche|delikatesy|sklep|obchod|nakup|pekaren|pekarna|piekarnia|chlieb|chleb\\w*|pecivo|maso|mieso|ovocie|ovoce|owoce|zelenina|warzywa|mlieko|mleko|morrisons|waitrose|biedronka|zabka|carrefour|auchan|rohlik|kosik|walmart|loblaws|sobeys|costco|metro inc|spar|rewe|edeka')],
+  ['shirt',w('clothes|clothing|shoes|oblecenie|obleceni|ubrania|zara|h&m|zalando|c&a|about you|decathlon|deichmann|sportisimo|pepco|reserved|sinsay|ccc|topanky|boty|buty|spodnie|primark')],['heart',w('health|pharmacy|doctor|dentist|medicine|lekar\\w*|lieky|leky|leki|doktor\\w*|apteka|zubar|dentysta|dr\\.? ?max|pilulka|teta|hebe|super-?pharm|drogerie|benu|boots|rossmann|dm|drogeria')],
+  ['paw',w('pets?|dogs?|cats?|vet|pes|psa|macka|kocka|kot|granule|krmivo|veterinar\\w*|weterynarz')],['kid',w('kids?|child\\w*|school|baby|nursery|toys?|skola|skolka|deti|dzieci|dziecko|zlobek|przedszkole|plienky|pleny|pieluchy|hrack[ay]|zabawki')],['work',w('salary|wages?|pay|paycheck|payroll|work|job|bonus|vyplata|wyplata|mzda|plat|wynagrodzenie|pensja|pension')],
 ];
 export const cat=n=>{const s=plain(n);return CATS.find(c=>c[1].test(s))?.[0]||''};
 
@@ -371,12 +371,14 @@ export const bank=text=>[';','\t',',','|'].map(s=>payments(table(text,s))).reduc
 export const keyOf=(doc,d)=>key(+d.slice(0,4),+d.slice(5,7)-1-(+d.slice(8)<doc.set.pay?1:0));
 // "Card payment LIDL 0123 Bratislava" and "LIDL 0456 Bratislava" are the same shop
 export const shop=n=>plain(n).replace(/[^a-z]+/g,' ').split(' ').filter(x=>x.length>2&&!/^(card|payment|platba|kartou|nakup|purchase|pos|visa|mastercard|debit|transaction|transakcia|transakce|karta|karty|platnosc|zakup|przelew|prevod|transfer|direct|the|www|com|ltd|sro|spol)$/.test(x)).slice(0,2).join(' ').slice(0,40);
+// without a row of its own, a lunch is food and fuel is transport
+const NEAR={fork:'cart',car:'bus'};
 export function place(doc,p){
   const m=monthAt(doc,keyOf(doc,p.d)),to=doc.shops?.[shop(p.n)],[g0,i0]=(to||'').split(':');
   if(to&&m[g0].some(r=>r.id==i0))return to;
   const t=' '+plain(p.n)+' ',c=cat(p.n),l=p.a>0?['in']:['bills','save','spend'];
-  for(const ok of [r=>plain(r.n).trim().length>2&&t.includes(plain(r.n).trim()),r=>c&&cat(r.n)==c&&!(l[0]=='bills'&&m.bills.includes(r)&&['cart','fork'].includes(c)),r=>p.a>0&&Math.abs(r.a-p.a)<=p.a*.02])
-    for(const g of l){const r=m[g].find(ok);if(r)return g+':'+r.id}
+  for(const ok of [r=>plain(r.n).trim().length>2&&t.includes(plain(r.n).trim()),r=>c&&cat(r.n)==c&&!(l[0]=='bills'&&m.bills.includes(r)&&['cart','fork'].includes(c)),(r,g)=>g=='spend'&&NEAR[c]&&cat(r.n)==NEAR[c],r=>p.a>0&&Math.abs(r.a-p.a)<=p.a*.02])
+    for(const g of l){const r=m[g].find(r=>ok(r,g));if(r)return g+':'+r.id}
   return '';
 }
 // one line like "lidl 24": what it was, how much, and the spending row it fits

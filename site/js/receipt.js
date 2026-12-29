@@ -47,7 +47,7 @@ const at=f=>new URL('../ocr/'+f,import.meta.url).href;let worker,rest,say=()=>{}
 const tired=()=>{clearTimeout(rest);rest=setTimeout(async()=>{const w=worker;worker=null;(await w)?.terminate()},60_000)};
 const engine=()=>worker??=(async()=>{
   const T=(await import('../ocr/tesseract.esm.min.js')).default;
-  const w=await T.createWorker('slk',1,{workerPath:at('worker.min.js'),corePath:at('tesseract-core-simd-lstm.wasm.js'),langPath:at('').replace(/\/$/,''),workerBlobURL:false,cacheMethod:'none',logger:m=>say(m.status=='recognizing text'?.2+m.progress*.8:.1)});
+  const w=await T.createWorker({cs:'ces',pl:'pol'}[document.documentElement.lang]||'slk',1,{workerPath:at('worker.min.js'),corePath:at('tesseract-core-simd-lstm.wasm.js'),langPath:at('').replace(/\/$/,''),workerBlobURL:false,cacheMethod:'none',logger:m=>say(m.status=='recognizing text'?.2+m.progress*.8:.1)});
   return w;
 })().catch(e=>{worker=null;throw e});
 // a photo has shadows and grey paper: make the paper white everywhere, and the letters big enough

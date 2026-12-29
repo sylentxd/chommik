@@ -101,7 +101,7 @@ select.fld{padding-right:6px}
 .pick input{accent-color:var(--acc);width:17px;height:17px}
 .pick .m{margin-left:auto}
 .wel{height:100vh;overflow:auto;display:grid;place-content:safe center;justify-items:center;text-align:center;padding:32px 24px}
-.wel .word{display:block;height:88.51px;margin:12px 0 8px}
+.wel .word{display:block;height:88.51px;max-width:calc(100vw - 48px);margin:12px 0 8px}
 .wel p{color:var(--dim);font-size:20px}
 .wel .btn{font-size:16px;padding:13px 28px;margin:30px 0 22px}
 .wel .old{font-size:15px}
