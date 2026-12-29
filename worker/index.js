@@ -1,7 +1,7 @@
 // Chommik accounts: sign in, keep one budget the same on every device, share it with someone.
 // The password never comes here. The browser stretches it (site/js/sync.js) and sends only the result.
 const DAY=864e5,MAX=900_000; // D1 keeps at most 2 MB in a row
-const SITE='https://skreckuj.sylent.eu',HOMES=[SITE,'https://chommik.sylent.eu']; // the old address still works while people move
+const SITE='https://skreckuj.sylent.eu';
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':SITE}});
 class Stop extends Error{constructor(status,msg){super(msg);this.status=status}}
 const stop=(status,msg)=>{throw new Stop(status,msg)};
@@ -172,33 +172,28 @@ const signed={
     return {};
   },
 };
-async function answer(req,env){
-  const {pathname:p,hostname}=new URL(req.url);
-  if(!p.startsWith('/api/'))return hostname.endsWith('.workers.dev')?Response.redirect(SITE,302):env.ASSETS.fetch(req);
-  if(req.method=='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':SITE,'access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400'}});
-  try{
-    if(req.method!='POST')stop(405,'Not allowed.');
-    const text=await req.text();if(text.length>MAX)stop(413,'This budget is too big to sync.');
-    let b;try{b=JSON.parse(text||'{}')}catch{stop(400,'Something went wrong. Try again.')}
-    const what=p.slice(5),ip=req.headers.get('cf-connecting-ip')||'local',dev=device(req.headers.get('user-agent')||'');
-    if(Object.hasOwn(open,what))return json(await open[what](env.DB,b||{},ip,dev));
-    if(!Object.hasOwn(signed,what))stop(404,'Not found.');
-    const token=(req.headers.get('authorization')||'').replace(/^Bearer /,'');
-    const u=token&&await env.DB.prepare('SELECT u.*,s.id AS session,d.seen FROM sessions s JOIN users u ON u.id=s.user LEFT JOIN devices d ON d.id=s.id WHERE s.id=? AND s.until>?').bind(await sha(token),Date.now()).first();
-    if(!u)stop(401,'You are signed out. Sign in again.');
-    // when each device was last here, written once an hour at most
-    const now=Date.now();if(!(u.seen>now-36e5))await env.DB.prepare('INSERT INTO devices VALUES(?1,?2,?3,?4,?4) ON CONFLICT(id) DO UPDATE SET name=?3,seen=?4').bind(u.session,u.id,dev,now).run();
-    return json(await signed[what](env.DB,b||{},u));
-  }catch(e){
-    if(e instanceof Stop)return json({error:e.message},e.status);
-    console.error(e);return json({error:'Something went wrong. Try again later.'},500);
-  }
-}
 export default {
   async fetch(req,env){
-    const r=await answer(req,env),from=req.headers.get('origin');
-    if(HOMES.includes(from)&&r.headers.has('access-control-allow-origin')){r.headers.set('access-control-allow-origin',from);r.headers.set('vary','origin')}
-    return r;
+    const {pathname:p,hostname}=new URL(req.url);
+    if(!p.startsWith('/api/'))return hostname.endsWith('.workers.dev')?Response.redirect(SITE,302):env.ASSETS.fetch(req);
+    if(req.method=='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':SITE,'access-control-allow-headers':'authorization,content-type','access-control-max-age':'86400'}});
+    try{
+      if(req.method!='POST')stop(405,'Not allowed.');
+      const text=await req.text();if(text.length>MAX)stop(413,'This budget is too big to sync.');
+      let b;try{b=JSON.parse(text||'{}')}catch{stop(400,'Something went wrong. Try again.')}
+      const what=p.slice(5),ip=req.headers.get('cf-connecting-ip')||'local',dev=device(req.headers.get('user-agent')||'');
+      if(Object.hasOwn(open,what))return json(await open[what](env.DB,b||{},ip,dev));
+      if(!Object.hasOwn(signed,what))stop(404,'Not found.');
+      const token=(req.headers.get('authorization')||'').replace(/^Bearer /,'');
+      const u=token&&await env.DB.prepare('SELECT u.*,s.id AS session,d.seen FROM sessions s JOIN users u ON u.id=s.user LEFT JOIN devices d ON d.id=s.id WHERE s.id=? AND s.until>?').bind(await sha(token),Date.now()).first();
+      if(!u)stop(401,'You are signed out. Sign in again.');
+      // when each device was last here, written once an hour at most
+      const now=Date.now();if(!(u.seen>now-36e5))await env.DB.prepare('INSERT INTO devices VALUES(?1,?2,?3,?4,?4) ON CONFLICT(id) DO UPDATE SET name=?3,seen=?4').bind(u.session,u.id,dev,now).run();
+      return json(await signed[what](env.DB,b||{},u));
+    }catch(e){
+      if(e instanceof Stop)return json({error:e.message},e.status);
+      console.error(e);return json({error:'Something went wrong. Try again later.'},500);
+    }
   },
   async scheduled(_,env){
     const now=Date.now();

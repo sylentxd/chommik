@@ -9,7 +9,7 @@ const keep=()=>{acc?localStorage.setItem(KEY,JSON.stringify(acc)):localStorage.r
 const say=s=>{if(s!=status){status=s;changed()}};
 export function setup(o){({get,put,changed}=o);if(acc)acc.base=clean(acc.base)}
 
-const API=['skreckuj.sylent.eu','chommik.sylent.eu'].includes(location.hostname)?'https://chommik.marttinjx.workers.dev/api/':'api/';
+const API=location.hostname=='skreckuj.sylent.eu'?'https://chommik.marttinjx.workers.dev/api/':'api/';
 export async function api(what,body={}){
   let r;
   try{r=await fetch(API+what,{method:'POST',headers:{'content-type':'application/json',...(acc?{authorization:'Bearer '+acc.token}:{})},body:JSON.stringify(body)})}

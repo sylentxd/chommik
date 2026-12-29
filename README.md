@@ -83,7 +83,7 @@ node test/app.mjs        (needs start.cmd running, and Chrome)
 - Two-factor uses the usual 6-digit codes, so any code app works. The recovery code is the only way back in without the phone: it sets a new password and turns two-factor off.
 - Bill reminders come only while Škrečkuj is open.
 - “In my account” is not connected to a bank. You type the balance once, and it follows the payments, the ticked bills and the pay from there.
-- The app was first called Chomik, then Chommik, at chommik.sylent.eu. The folder `moved/` is the page for that old address: it takes what is saved there along to the new one. It goes online on its own, in a second repository.
+- The app was first called Chomik, then Chommik, at chommik.sylent.eu.
 - That is why some names stay. The names it saves under in the browser (`chomik`, `chomik-account`…) and the `chomik:` in `site/js/sync.js` keep that spelling. Changing them would lose saved budgets and passwords.
 
 </details>
