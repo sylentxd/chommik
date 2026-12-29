@@ -1,4 +1,4 @@
-# Puts the folder "site" online at https://chommik.sylent.eu after every push.
+# Puts the folder "site" online at https://skreckuj.sylent.eu after every push.
 name: Put the site online
 on:
   push:

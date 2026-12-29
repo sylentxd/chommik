@@ -46,7 +46,7 @@ const render=wrap(()=>{
   else{if(win.open)win.close();lastWin=''}
   if(sel){const e=$(sel,inApp?app:win.open?win:app);if(e&&e!=document.activeElement){if(f.closest('.row.open'))e.closest('.row')?.classList.add('open');e.focus({preventScroll:true});if(typed){e.value=typed[0];e.setSelectionRange?.(typed[1],typed[2])}else if(e.matches('.a'))e.select()}}
   seat();openRow();
-  document.title=!S.doc||page=='month'?'Chommik':`${document.querySelector('.pane h1')?.textContent||'Chommik'} · Chommik`;
+  document.title=!S.doc||page=='month'?'Škrečkuj':`${document.querySelector('.pane h1')?.textContent||'Škrečkuj'} · Škrečkuj`;
 });
 // the options under a row open once the click is done: opening them earlier moves the page under the pointer
 function openRow(){if(down)return;const f=document.activeElement,r=f?.matches?.('[data-p=paid],.pm')?null:f?.closest?.('.row');$$('.row.open').forEach(x=>x!=r&&x.classList.remove('open'));r?.classList.add('open')}
@@ -137,7 +137,7 @@ function addSpent(to){
   toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`,true);
 }
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;if(n.edit)return saveSpent();n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
-// "lidl 24" and Enter. When Chommik does not know the place, it asks
+// "lidl 24" and Enter. When Škrečkuj does not know the place, it asks
 function addQuick(){
   const q=C.quick(S.doc,S.quick||'');if(!q.a){$('[data-quick]')?.focus();return toast(L('Type how much too, like “lidl 24”.'))}
   S.quick='';const i=$('[data-quick]');if(i)i.value='';
@@ -509,9 +509,9 @@ const words=async f=>{const b=await f.arrayBuffer();try{return new TextDecoder('
 const pickFile=(accept,then)=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=async()=>{if(i.files[0])then(await words(i.files[0]))};i.click()};
 const stamp=()=>{const n=C.clock.now();return [n.getFullYear(),n.getMonth()+1,n.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
 const files={
-  backup:()=>give(`chommik ${stamp()}.json`,JSON.stringify({app:'chommik',...C.clean(S.doc)},null,1),'application/json'),
-  csv:()=>give(`chommik ${stamp()}.csv`,C.toCsv(S.doc),'text/csv'),
-  open:()=>pickFile('.json,application/json',t=>{let d;try{d=JSON.parse(t)}catch{}if(!d?.months||!d.set)return toast(L('This is not a Chommik backup. Nothing changed.'));
+  backup:()=>give(`skreckuj ${stamp()}.json`,JSON.stringify({app:'chommik',...C.clean(S.doc)},null,1),'application/json'),
+  csv:()=>give(`skreckuj ${stamp()}.csv`,C.toCsv(S.doc),'text/csv'),
+  open:()=>pickFile('.json,application/json',t=>{let d;try{d=JSON.parse(t)}catch{}if(!d?.months||!d.set)return toast(L('This is not a Škrečkuj backup. Nothing changed.'));
     d=C.clean(d);const had=!!S.doc;if(had)edit((m,doc)=>swap(doc,d));else{setDoc(d);save()}S.key=cur_();go('month');toast(L('The backup is open.'),had)}),
   bank:()=>pickFile('.csv,.txt,text/csv,text/plain',t=>{
     const l=C.bank(t),first=Object.keys(S.doc.months).sort()[0]||cur_(),k=p=>C.keyOf(S.doc,p.d),ok=l.filter(p=>k(p)>=first&&k(p)<=cur_());

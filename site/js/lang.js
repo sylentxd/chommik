@@ -3,7 +3,7 @@ import * as C from './core.js';
 import {WORDS} from './words.js';
 export const LANGS={en:'English',sk:'Slovenčina',cs:'Čeština',pl:'Polski'};
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
-// a new visitor gets the language of the browser; whoever used Chommik before keeps English until they pick another
+// a new visitor gets the language of the browser; whoever used Škrečkuj before keeps English until they pick another
 const pick=()=>{const l=read('chomik-look')?.lang;if(LANGS[l])return l;if(read('chomik'))return 'en';return (navigator.languages||[]).map(x=>x.slice(0,2)).find(x=>LANGS[x])||'en'};
 export const lang=pick(),locale=lang=='en'?'en-IE':lang;
 document.documentElement.lang=lang;
@@ -17,7 +17,7 @@ export function L(s,...v){
   const k=s.raw?s.reduce((a,x,i)=>a+`{${i-1}}`+x):s;
   return ((at>=0&&WORDS[k]?.[at])||(touch?k.replace(/\bClick\b/g,'Tap').replace(/\bclick\b/g,'tap'):k)).replace(/\{(\d)(?:\|([^}]*))?\}/g,(_,i,f)=>f?form(v[i],f.split('|')):v[i]);
 }
-// Chommik's own row names (Salary, Food…) follow the language; a name somebody typed (own) stays as it is
+// Škrečkuj's own row names (Salary, Food…) follow the language; a name somebody typed (own) stays as it is
 const READY={};for(const k of ['Salary','Rent','Electricity','Internet','Phone','Insurance','Subscriptions','Food','Transport','Fun','Clothes','Health','Kids','Pets','Savings','Rainy day fund','Something else','Extra money','Not sure'])for(const n of [k,...(WORDS[k]||[])])READY[n]??=k;
 export const ready=n=>Object.hasOwn(READY,n)?L(READY[n]):n;
 export const nm=r=>r.own?r.n:/^left-\d{4}-\d\d$/.test(r.id)?(r.p?L`Short from ${title(r.id.slice(5))}`:L`Left from ${title(r.id.slice(5))}`):ready(r.n);

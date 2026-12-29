@@ -9,7 +9,7 @@ const keep=()=>{acc?localStorage.setItem(KEY,JSON.stringify(acc)):localStorage.r
 const say=s=>{if(s!=status){status=s;changed()}};
 export function setup(o){({get,put,changed}=o);if(acc)acc.base=clean(acc.base)}
 
-const API=location.hostname=='chommik.sylent.eu'?'https://chommik.marttinjx.workers.dev/api/':'api/';
+const API=['skreckuj.sylent.eu','chommik.sylent.eu'].includes(location.hostname)?'https://chommik.marttinjx.workers.dev/api/':'api/';
 export async function api(what,body={}){
   let r;
   try{r=await fetch(API+what,{method:'POST',headers:{'content-type':'application/json',...(acc?{authorization:'Bearer '+acc.token}:{})},body:JSON.stringify(body)})}
@@ -88,7 +88,7 @@ export const devices=()=>api('devices');
 export const signout=what=>api('signout',what);
 export const change=async(old,pass)=>api('password',{...await mine(old),fresh:await secret(acc.name,pass)});
 export async function twoNew(pass){
-  const {secret:key}=await api('twonew',await mine(pass)),uri=`otpauth://totp/${encodeURIComponent('Chommik:'+acc.name)}?secret=${key}&issuer=Chommik`;
+  const {secret:key}=await api('twonew',await mine(pass)),uri=`otpauth://totp/${encodeURIComponent('Škrečkuj:'+acc.name)}?secret=${key}&issuer=${encodeURIComponent('Škrečkuj')}`;
   const {default:qr}=await import('./qr.js'),q=qr(0,'M');q.addData(uri);q.make();const n=q.getModuleCount();let d='';
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;
   return {key,uri,n,d};
@@ -97,7 +97,7 @@ export async function twoNew(pass){
 export async function twoOn(otp){const code=newCode();await api('twoon',{otp,rec:await sha(flat(code))});return code}
 export const twoOff=async(pass,otp)=>api('twooff',{...await mine(pass),otp});
 // the password stays here, so only this side can say that it is too easy
-const EASY='password,passwort,heslo,haslo,qwerty,qwertz,azerty,iloveyou,milujem,milujemta,kocham,chommik,chomik,admin,welcome,letmein,sunshine,princess,football,futbal,monkey,dragon,master,superman,batman,slovensko,slovakia,bratislava,praha,polska,warszawa'.split(',').sort((a,b)=>b.length-a.length);
+const EASY='password,passwort,heslo,haslo,qwerty,qwertz,azerty,iloveyou,milujem,milujemta,kocham,chommik,chomik,skreckuj,admin,welcome,letmein,sunshine,princess,football,futbal,monkey,dragon,master,superman,batman,slovensko,slovakia,bratislava,praha,polska,warszawa'.split(',').sort((a,b)=>b.length-a.length);
 const RUNS=['01234567890','abcdefghijklmnopqrstuvwxyz','qwertyuiop','qwertzuiop','asdfghjkl','zxcvbnm','yxcvbnm','1qaz2wsx3edc4rfv'].flatMap(x=>[x,[...x].reverse().join('')]);
 export function weak(pass,name=''){
   let p=plain(pass);if(new Set(p).size<5)return true;
