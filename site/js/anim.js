@@ -40,7 +40,8 @@ export const wrap=draw=>()=>{const render=wrap;const had=!!$('.pane'),nums=$$(NU
  if(now.cheer&&!was.cheer&&now.mo==was.mo&&now.p==was.p)jump();
  if(now.mo==was.mo&&now.doc==was.doc&&now.inc>was.inc+.004)coin();
  // windows grow out of what was clicked
- if(win.open&&!was.win&&press){const b=box(win);win.style.transformOrigin=`${press.x-b.left}px ${press.y-b.top}px`;go(win,[{transform:'scale(.15)',opacity:0},{transform:'none',opacity:1}],{duration:280})}last=snap()};
+ if(win.open&&!was.win&&matchMedia('(max-width:800px)').matches)go(win,[{transform:'translateY(100%)'},{transform:'none'}],{duration:260});
+ else if(win.open&&!was.win&&press){const b=box(win);win.style.transformOrigin=`${press.x-b.left}px ${press.y-b.top}px`;go(win,[{transform:'scale(.15)',opacity:0},{transform:'none',opacity:1}],{duration:280})}last=snap()};
 
 // the hamster
 const awake=()=>!document.body.classList.contains('asleep')&&!eye.hide&&$('.wl .ey');

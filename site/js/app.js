@@ -229,6 +229,9 @@ const DO={
   now:()=>{S.key=cur_();render()},
   lim:v=>{focusRow('spend',v,'n');openRow();focusRow('spend',v,'l')},
   shut:()=>{S.bank=null;go(page)},
+  plus:()=>go('spent'),
+  tipx:()=>{look.tip=1;keepLook();render()},
+  install:async()=>{const e=S.inst;S.inst=S.tip=null;render();try{await e.prompt();if((await e.userChoice).outcome=='dismissed'){look.tip=1;keepLook()}}catch{}},
   fold:v=>{(look.fold??={})[v]=!shut(v);keepLook();render()},
   roomy:v=>{look.roomy=!!v;keepLook();render()},
   simple:v=>{look.simple=!!v;if(v&&!EASY.includes(page))page='month';keepLook();if(v&&!WINS[hash()])go(page);else render();if(!v)toast(L('Now you see everything. Go back to the simple view any time in Settings.'))},
@@ -322,6 +325,30 @@ addEventListener('click',e=>{
 });
 menu.addEventListener('beforetoggle',()=>{menu.innerHTML=menuHtml(page)});
 menu.addEventListener('click',e=>{if(e.target.closest('a,button'))menu.hidePopover()});
+/* ---- phones ---- */
+const small=matchMedia('(max-width:800px)'),vv=window.visualViewport;
+// a window sits on top of the keyboard, not behind it
+const kb=()=>{const n=innerHeight-vv.height-vv.offsetTop;document.documentElement.style.setProperty('--kb',small.matches&&n>80&&vv.scale<1.05?Math.round(n)+'px':'0px')};
+if(vv)for(const e of['resize','scroll'])vv.addEventListener(e,kb);
+// pull a window down to close it
+let pull=null;
+win.addEventListener('touchstart',e=>{pull=null;if(!small.matches||e.touches.length>1||S.code||S.ask||e.target.closest('input[type=range],select')||win.scrollTop>0&&!e.target.closest('header'))return;const t=e.touches[0];pull={x:t.clientX,y:t.clientY,t:e.timeStamp,d:0}},{passive:true});
+win.addEventListener('touchmove',e=>{
+  if(!pull)return;const t=e.touches[0],dx=t.clientX-pull.x,dy=t.clientY-pull.y;
+  if(!pull.on){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;if(dy<0||Math.abs(dx)>dy)return pull=null;pull.on=true}
+  if(e.cancelable)e.preventDefault();pull.d=Math.max(0,dy);win.style.transform=`translateY(${pull.d}px)`;
+},{passive:false});
+for(const n of['touchend','touchcancel'])win.addEventListener(n,e=>{
+  const p=pull;pull=null;if(!p?.on)return;const off=n=='touchend'&&(p.d>120||p.d>40&&p.d/(e.timeStamp-p.t)>.6);
+  win.style.transition='transform .18s';win.style.transform=off?'translateY(100%)':'';
+  setTimeout(()=>{win.style.transition='';if(off)DO.shut();setTimeout(()=>{win.style.transform=''},60)},180);
+});
+// the tip about the home screen, only where it works and only until it is there
+if(!matchMedia('(display-mode:standalone)').matches&&!navigator.standalone){
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)S.tip='ios';
+  addEventListener('beforeinstallprompt',e=>{if(!matchMedia('(hover:none)').matches)return;e.preventDefault();S.inst=e;S.tip='app';later()});
+  addEventListener('appinstalled',()=>{S.tip=null;look.tip=1;keepLook();later()});
+}
 win.addEventListener('cancel',e=>{e.preventDefault();if(!S.code&&!S.ask)go(page)});
 win.addEventListener('mousedown',e=>{if(e.target==win&&!S.code&&!S.ask)go(page)});
 addEventListener('beforeprint',()=>{$('#paper').innerHTML=paper()});
