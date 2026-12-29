@@ -261,6 +261,11 @@ export function autoPay(doc){
 // the newest single payments, like on a bank statement
 export const latest=(doc,n=4)=>Object.values(doc.months).flatMap(m=>m.spend.flatMap(r=>(r.log||[]).map((e,i)=>({...e,r,i})))).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.i-a.i).slice(0,n);
 
+// rows nobody filled in: no name, no amount and nothing else, in no month. not: the row being typed in right now
+export function blanks(doc,k,not){
+  const none=r=>!r.n.trim()&&!r.a&&!r.was&&!r.l&&!r.i&&!r.log&&!r.paid,g=id=>goal(doc,id);
+  return GROUPS.flatMap(s=>(doc.months[k]?.[s]||[]).filter(r=>r.id!=not&&none(r)&&!g(r.id).target&&!g(r.id).start&&Object.values(doc.months).every(m=>m[s].every(x=>x.id!=r.id||none(x)))).map(r=>r.id));
+}
 /* ---- goals and loans ---- */
 const paidIn=(doc,id)=>Object.keys(doc.months).sort().filter(k=>k<=curKey(doc)&&k>goal(doc,id).at).map(k=>per(doc.months[k].save.find(r=>r.id==id)||{a:0,f:'monthly'}));
 export const saved=(doc,id)=>cents(paidIn(doc,id).reduce((a,b)=>a+b,goal(doc,id).start));

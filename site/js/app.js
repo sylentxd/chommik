@@ -1,6 +1,6 @@
 // Puts the pages on the screen and listens to clicks and typing.
 import * as C from './core.js';
-import {S,look,some,$,$$,esc,eur,num,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
+import {S,look,some,tidy,$,$$,esc,eur,num,M,mon,cur_,edit,undo,setDoc,save,onSave,goalEdit,keepLook,toast,rowOf,days,forgetDays,seat} from './ui.js';
 import {cards,quickOut,PAGES,WINS,EASY,sug,scanBox,nav,menu as menuHtml,welcome,setup,STARTERS,ham,paper,shut} from './pages.js';
 import {ic} from './art.js';
 import * as sync from './sync.js';
@@ -53,8 +53,15 @@ function openRow(){if(down)return;const f=document.activeElement,r=f?.matches?.(
 // a redraw between press and release would swallow the click
 const later=()=>{if(down)wait=true;else setTimeout(render)};
 addEventListener('pointerdown',()=>down=true,true);
-for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{down=false;if(wait){wait=false;setTimeout(render,30)}else setTimeout(openRow,30)},true);
-for(const e of['focusin','focusout'])addEventListener(e,()=>setTimeout(openRow));
+for(const e of['pointerup','pointercancel'])addEventListener(e,()=>{down=false;if(wait){wait=false;setTimeout(render,30)}else setTimeout(openRow,30);setTimeout(sweep,40)},true);
+for(const e of['focusin','focusout'])addEventListener(e,()=>setTimeout(()=>{openRow();sweep()}));
+// a row or a wish left empty goes away by itself
+function sweep(){
+  if(!S.doc||S.setup||down||after||win.open||document.body.classList.contains('moving'))return;
+  const f=document.activeElement,row=f?.closest?.('.row')?.dataset.k?.split(':')[1],ws=f?.closest?.('.ws')?.dataset.w,l=C.blanks(S.doc,S.key,row),w=(S.doc.wish||[]).filter(x=>x.id!=ws&&!x.n.trim()&&!x.a);
+  if(!l.length&&!w.length)return;
+  tidy(doc=>{for(const m of Object.values(doc.months))for(const g of C.GROUPS)if(m[g].some(r=>l.includes(r.id)))m[g]=m[g].filter(r=>!l.includes(r.id));for(const id of l)delete doc.goals[id];if(w.length){doc.wish=doc.wish.filter(x=>!w.includes(x));if(!doc.wish.length)delete doc.wish}});later();
+}
 
 const day=(v,top)=>Math.min(top,Math.max(1,parseInt(v)||1));
 const focusRow=(g,id,p='a')=>{if(shut(g)){(look.fold??={})[g]=false;keepLook();render()}const f=$(`.row [data-g="${g}"][data-id="${id}"][data-p="${p}"]`);f?.focus();f?.select()};
@@ -561,6 +568,7 @@ let today='';
 function newDay(){
   if(!S.doc)return;const now=cur_(),d=stamp();
   if(!S.doc.months[now]&&Object.keys(S.doc.months).some(k=>k<now)){S.doc.months[now]=C.copyMonth(S.doc,now);save();S.key=now;later()}
+  sweep();
   // from when savings are counted in the account
   if(!S.doc.set.sav&&S.doc.months[now]?.save.some(r=>r.a&&C.goal(S.doc,r.id).kind!='loan')){S.doc.set.sav={k:now};save()}
   const l=C.autoPay(S.doc);if(l.length){save();later();toast(l.length==1?L`${nm(l[0])||L('A bill')} paid itself, so it is ticked.`:L`${l.length} {0|bill|bills} paid themselves, so they are ticked.`)}

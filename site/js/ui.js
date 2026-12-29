@@ -53,6 +53,8 @@ export function undo(back=true){
   const [from,to]=back?[past,next]:[next,past];if(!from.length)return false;
   to.push(JSON.stringify(S.doc));S.doc=JSON.parse(from.pop());save();return true;
 }
+// tidying up is not a step to undo: adding an empty row and leaving it is as if nothing happened
+export function tidy(fn){fn(S.doc);if(past.at(-1)==JSON.stringify(S.doc))past.pop();save()}
 export const canUndo=()=>past.length>0;
 export function setDoc(d){keepDay();S.doc=d;forgetPast();try{localStorage.setItem('chomik',JSON.stringify(d))}catch{}}
 export function goalEdit(id,o){edit((m,doc)=>{doc.goals[id]={...C.goal(doc,id),...o}})}

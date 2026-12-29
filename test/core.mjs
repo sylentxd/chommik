@@ -157,6 +157,9 @@ let d=mk(5);eq(all(d),[1200,240],'not paid yet');eq(C.ahead(d)[0].b,240);at(2027
 at(2027,1,16);d.months['2026-12'].bills[0].paid=true;d.months['2027-01']=C.copyMonth(d,'2027-01');C.setBal(d,1500);eq(all(d),[1500,540],'the next month');
 at(2026,12,28);d=mk();eq(all(d),[1200,400],'no day: it went out on payday');at(2027,1,16);d.months['2027-01']=C.copyMonth(d,'2027-01');eq(C.inAccount(d),1200+2000-160);eq(C.clean(d),d);
 C.clock.now=ck}
+// a row nobody filled in
+{const d=C.clean({set:{cur:'EUR',pay:15},months:{'2026-11':{bills:[{id:'c',n:'Old',a:5}]},'2026-12':{in:[{id:'a',n:'',a:0},{id:'b',n:'Pay',a:0}],bills:[{id:'c',n:'',a:0},{id:'e',n:'',a:3}],spend:[{id:'f',n:'',a:0,l:50},{id:'h',n:' ',a:0}],save:[{id:'g',n:'',a:0},{id:'i',n:'',a:0}]}},goals:{g:{kind:'save',target:100}}});
+eq(C.blanks(d,'2026-12'),['a','h','i']);eq(C.blanks(d,'2026-12','a'),['h','i'],'not the one being typed in');eq(C.blanks(d,'2027-01'),[])}
 // receipts: from the text to the payment
 {const {parse}=await import('../site/js/receipt.js'),T='2026-12-28',f=(t,...w)=>{const x=parse(t,T);eq([x.a,x.sure,x.n,x.d],w,t)};
 f('LIDL SLOVENSKO\nRožok 10 x 0,09 0,90 A\nMEDZISÚČET 10,03\nZĽAVA -1,00\nSPOLU EUR 9,03\nPlatobná karta 9,03\nDPH 1,44\n22.12.2026 17:42',9.03,true,'Lidl','2026-12-22');
