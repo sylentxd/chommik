@@ -243,3 +243,10 @@ input:placeholder-shown{text-overflow:ellipsis}
   .page:has(>.sp1 [data-sp]) .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.page:has(>.sp1 [data-sp]) .tile{padding:10px;gap:1px;align-content:start}.page:has(>.sp1 [data-sp]) .tile b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.page:has(>.sp1 [data-sp]) .tile small{font-size:12px}[data-spto=new] small{display:none}
 }
 @media(max-width:350px){nav .plus{width:46px;height:46px;margin:0}nav a,nav .more{font-size:11px}}
+
+/* ---- a calmer month: one button, the balance on one line, the rest behind More ---- */
+.myb.balb{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:14px;background:var(--card);color:var(--text);text-align:left;font-size:14px}.balb>span{flex:1;min-width:0}.balb>span small{display:block;margin:2px 0 0}.balb>b{font-size:16px}.balb .ic:last-child{width:15px;height:15px;color:var(--dim)}
+div.myb{padding:12px 14px;border-radius:14px;background:var(--card)}.myb .line{display:flex;gap:10px;flex-wrap:nowrap}.myb .wide{flex:1;width:0;font-size:18px;font-weight:700}.myb .line .b{background:var(--track);padding:0 16px;border-radius:10px}.myb p{margin-top:8px}
+.note a+.b{margin-left:0;flex:none}
+@media(min-width:801px){nav .x:not(.on){display:none}.pane>header>.vs .b:not(.on) span{display:none}.row .pm.p2{opacity:0}.row:hover .pm.p2,.row.open .pm.p2,.row .pm:focus-visible{opacity:1}}
+@media(max-width:800px){.myb,.myb.balb{order:2;margin:0 12px 14px;width:auto}}

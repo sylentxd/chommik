@@ -3,7 +3,7 @@ import {S,look as eye,mon,cur_,$,$$,eur,eur0} from './ui.js';
 import {sum,parse,due} from './core.js';
 const still=matchMedia('(prefers-reduced-motion: reduce)'),EASE='cubic-bezier(.2,.8,.2,1)',win=$('#win');
 const go=(el,frames,o)=>el&&!still.matches&&el.animate(frames,{easing:EASE,...o});
-const NUMS='.wa .m,.acct strong .m,.cg>.hero .m,.cg>.st strong .m,aside .top .m,.pane .gh .m,.lf .m,.sp .num',BARS='.pane .track i,aside .track i';
+const NUMS='.wa .m,.myb b .m,.cg>.hero .m,.cg>.st strong .m,aside .top .m,.pane .gh .m,.lf .m,.sp .num',BARS='.pane .track i,aside .track i';
 const idOf=e=>e.dataset.k,items=()=>$$('.pane [data-k]');
 const box=e=>e.getBoundingClientRect(),unpaid=()=>mon().bills.filter(r=>!r.paid&&due(S.doc,S.key,r)!=null).length;
 function ghost(el,b=box(el)){const c=el.cloneNode(true);for(const x of[c,...c.querySelectorAll('*')])for(const k of Object.keys(x.dataset))delete x.dataset[k];c.classList.add('ghost');c.setAttribute('aria-hidden','true');c.inert=true;c.style.cssText=`left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;document.body.append(c);return c}
