@@ -228,7 +228,9 @@ input:placeholder-shown{text-overflow:ellipsis}
 .plus{display:none}
 .htip{display:grid;grid-template-columns:auto 1fr auto;gap:10px 12px;align-items:center}.htip .btn,.htip a{grid-column:2;grid-row:2;justify-self:start}.htip .btn{padding:10px 22px}.htip a{margin:-6px 0 0}.htip .b{grid-column:3;grid-row:1;align-self:start}
 @media(max-width:800px){
-  nav{align-items:center}nav .plus{display:grid;place-items:center;flex:none;width:52px;height:52px;margin:0 4px;border-radius:50%;background:var(--acc);color:var(--accText);box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 35%,transparent)}nav .plus .ic{width:26px;height:26px}nav .plus:active{transform:scale(.94)}
+  /* the same room on both sides of the plus, so it sits in the middle */
+  nav{display:grid;align-items:center;column-gap:0;grid-template-columns:repeat(2,minmax(0,3fr)) auto repeat(3,minmax(0,2fr))}nav:not(:has([href="#year"])){grid-template-columns:repeat(2,minmax(0,1fr)) auto repeat(2,minmax(0,1fr))}nav a,nav .more{padding-inline:0;min-width:0}
+  nav .plus{display:grid;place-items:center;flex:none;width:52px;height:52px;margin:0 4px;border-radius:50%;background:var(--acc);color:var(--accText);box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 35%,transparent)}nav .plus .ic{width:26px;height:26px}nav .plus:active{transform:scale(.94)}
   .pane>header .find,.pane>header .eye,.pane>header .seg .b,#win header .b{min-width:44px;min-height:44px;justify-content:center}.goal h2 .b.push,.pays button,.cm .tl .up{min-height:44px}
   .row{min-height:46px}.row .tick,.row .ri,.row .pm,.up .tick{position:relative}.row>.tick::before,.row>.ri::before,.row>.pm::before{content:'';position:absolute;inset:-12px -7px}.row>.tick::before{left:-14px}
   .htip .b{min-width:44px;min-height:44px;margin:-6px -8px -6px 0;justify-content:center;padding:0}
