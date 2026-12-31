@@ -173,7 +173,9 @@ f('LIDL SLOVENSKO\nRožok 10 x 0,09 0,90 A\nMEDZISÚČET 10,03\nZĽAVA -1,00\nSP
 f('TESCO STORES SR, a.s.\nPivo 6 x 0,89 5,34\nCELKOM K ÚHRADE EUR 49,67\nHotovosť EUR 50,00\nVydané EUR 0,33\n19-12-2026',49.67,false,'Tesco','2026-12-19');
 f('Kavárna U Kocoura\nIČ: 12345678\nCelkem: 1 245 Kč\n21.12.2026',1245,false,'Kavárna U Kocoura','2026-12-21');
 f('BIEDRONKA\nSUMA PTU 0,76\n5UMA PLN 15,97\nKarta płatnicza 15,97\n2026-12-23',15.97,true,'Biedronka','2026-12-23');
-f('PIZZA PAZZA s.r.o.\nHlavná 45, 040 01 Košice\nSUMA 15 50\n31.12.2026',15.5,false,'Pizza Pazza','');f('',0,false,'','')}
+f('PIZZA PAZZA s.r.o.\nHlavná 45, 040 01 Košice\nSUMA 15 50\n31.12.2026',15.5,false,'Pizza Pazza','');f('',0,false,'','');
+const meal=t=>parse(t,T).meal,yuyu='YUYU, s.r.o.\nStol: 1\nKuracie soté s ryžou 1 7.50 D\nSPOLU: 7.50 EUR\nDátum:31.12.2026 ';
+eq([meal(yuyu+'11:24'),meal(yuyu+'19:05'),meal(yuyu),meal('LIDL\nPizza 2,99'),meal('POTRAVINY JANA\nPizza 2,99'),meal('KVETY ANNA\nRuža 3,00')],['Lunch','Dinner','Lunch','','',''],'a meal is not named after the company')}
 
 {const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,28,12);
 const mk=(bills=[],inn=[])=>{const d=C.clean({set:{cur:'EUR',pay:10},months:{'2026-12':{in:[{id:'s',n:'Salary',a:1000,d:10,f:'monthly'},...inn],bills,spend:[{id:'f',n:'Food',a:0}],save:[]}}});return d},k='2026-12';
@@ -195,6 +197,13 @@ C.clock.now=()=>new Date(2026,11,28,12);d=mk({in:[{id:'w',n:'Pay',a:250,f:'weekl
 C.clock.now=()=>new Date(2026,11,28,12);d=mk({in:[{id:'n',n:'Pay',a:900,f:'monthly'}]});C.setBal(d,100);eq(C.inAccount(d),100);C.clock.now=()=>new Date(2027,0,12,12);d.months['2027-01']=C.copyMonth(d,'2027-01');eq([C.inAccount(d),C.canSpend(d,'2027-01')],[1000,900]);
 C.clock.now=ck;
 const {parse}=await import('../site/js/receipt.js'),cur=x=>parse(x,'2026-12-28').cur;eq([cur('CELKEM 376,00 Kč'),cur('SPOLU EUR 9,03'),cur('SUMA PLN 15,97'),cur('Total CHF 54.50\n1x CHF 5.00\n1x CHF 6\nEntspricht in Euro 36.33 EUR'),cur('SUMA 15,50'),cur('ZĽAVA 1,00\nSPOLU 5,00')],['CZK','EUR','PLN','CHF','','']);}
+// the same payment again, and names learned from receipts
+{const ck=C.clock.now;C.clock.now=()=>new Date(2026,11,28,12);const d=C.emptyDoc('EUR',1);d.months['2026-12']={...C.emptyMonth(),spend:[{id:'f',n:'Food',a:0,f:'monthly',p:3}]};
+for(const [n,a,x] of [['Obed',7.5,'2026-12-20'],['obed',7.5,'2026-12-22'],['Obed',8,'2026-12-23'],['Lidl',31.2,'2026-12-21'],['Lidl',12.4,'2026-12-24'],['Coffee',2,'2026-12-20'],['Coffee',2,'2026-12-21'],['Coffee',2,'2026-12-22']])C.spent(d,{to:'f',a,d:x,n});
+eq(C.often(d).map(x=>x.n+x.a+x.id),['Coffee2f','obed7.5f'],'only the same price twice');C.clock.now=()=>new Date(2027,3,1,12);eq(C.often(d),[],'not after two months');C.clock.now=ck;
+C.learn(d,'36248860','Obed','Obed Yuyu');eq(C.clean(d).firms,{36248860:'Obed Yuyu'});C.learn(d,'36248860','Obed','');eq(d.firms['36248860'],'Obed Yuyu');C.learn(d,'36248860','Obed','Obed');eq(C.clean(d).firms,undefined,'back to what the receipt says');
+const {parse}=await import('../site/js/receipt.js'),firm=t=>parse(t,'2026-12-28').firm;
+eq([firm('Ma VUVU\nSEBE 1č0:36248860 DIČ :20216790132'),firm('YUYU, s.r.o.\nIČO:36248861'),firm('KFC\nNIP 526-10-40-828'),firm('')],['36248860','yuyu','5261040828',''],'the number, or the name when it is misread')}
 // one line: "lidl 24"
 {const d=C.emptyDoc('EUR',1);d.months['2026-12']={...C.emptyMonth(),bills:[{id:'sp',n:'Spotify',a:12,f:'monthly'}],spend:[{id:'food',n:'Food',a:0,f:'monthly'},{id:'fun',n:'Fun',a:0,f:'monthly'}]};
 eq(C.maybe(d,'Alza.sk').map(r=>r.id).join(),'fun','alza');eq(C.maybe(d,'Lidl').length,0,'lidl is food');

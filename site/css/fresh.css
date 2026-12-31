@@ -250,3 +250,5 @@ div.myb{padding:12px 14px;border-radius:14px;background:var(--card)}.myb .line{d
 .note a+.b{margin-left:0;flex:none}
 @media(min-width:801px){nav .x:not(.on){display:none}.pane>header>.vs .b:not(.on) span{display:none}.row .pm.p2{opacity:0}.row:hover .pm.p2,.row.open .pm.p2,.row .pm:focus-visible{opacity:1}}
 @media(max-width:800px){.myb,.myb.balb{order:2;margin:0 12px 14px;width:auto}}
+/* ---- the same payment again, and the money for this week ---- */
+.oft{margin:12px 0}.oft>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.oft .chip .m{font-weight:700}.wa p+p:not(.wcap){margin-top:2px}

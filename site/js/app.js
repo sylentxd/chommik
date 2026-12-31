@@ -144,7 +144,7 @@ const fresh=()=>({a:'',n:'',d:C.dayBack(0)});
 function addSpent(to){
   const s=S.spent,a=C.parse(s.a),f=$('[data-sp=a]',win);
   if(!a){f.focus();f.closest('.amt').classList.add('bad');return toast(L('Type how much first.'))}
-  S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});r.n||=L('Something else')});S.spent=null;S.key=cur_();if(page=='pays')S.payOf='';go(page=='pays'?'pays':'month');
+  S.key=C.keyOf(S.doc,s.d);let r;edit((m,doc)=>{r=C.spent(doc,{to,a,d:s.d,n:s.n.trim()});C.learn(doc,s.firm,s.read,s.n.trim());r.n||=L('Something else')});S.spent=null;S.key=cur_();if(page=='pays')S.payOf='';go(page=='pays'?'pays':'month');
   toast(L`${eur(a)} added to ${nm(r)||L('Something else')}. ${eur(C.canSpend(S.doc,S.key,mon()))} left to spend.`,true);
 }
 addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.sp){e.preventDefault();const n=S.spent;if(n.edit)return saveSpent();n.to?addSpent(n.to):(e.target.dataset.sp=='a'?$('[data-sp=n]',win):$('.tile',win)).focus()}});
@@ -175,7 +175,7 @@ async function scan(file){
   s.scan=x.sure?'ok':'maybe';s.thumb=x.thumb;
   // another currency: show it, but never count it as this one. And what was typed while it was reading stays
   if(x.cur&&x.cur!=S.doc.set.cur){s.scan='maybe';s.fx=[num(x.a)+' '+x.cur,x.cur];if(s.a==was[0])s.a=''}else if(s.a==was[0])s.a=num(x.a);
-  if(x.n&&s.n==was[1])s.n=x.n;if(x.d&&x.d>=first)s.d=x.d;
+  s.firm=x.firm;s.read=x.meal?L(x.meal):x.n;const n=S.doc.firms?.[x.firm]||s.read;if(n&&s.n==was[1])s.n=n;if(x.d&&x.d>=first)s.d=x.d;
   // the place: where this shop went last time, or where shops like it go
   s.to='';s.auto=false;const k=C.known(S.doc,s.n),[g,id]=k?['spend',k.id]:C.place(S.doc,{n:s.n,d:s.d,a:-x.a}).split(':');if(g=='spend'){s.to=id;s.auto=true}
   document.activeElement?.blur?.();render();$(s.fx?'[data-sp=a]':'.sug .btn',win)?.focus();
@@ -301,6 +301,7 @@ const DO={
   pick:v=>{edit((m,doc)=>C.setIcon(doc,S.item.id,v));go(page);toast(L('Saved.'),true)},
   spday:v=>{S.spent.d=v;render()},
   spfor:v=>{S.spent=fresh();S.spent.to=v;go('spent')},
+  oft:v=>{const x=C.often(S.doc).find(x=>x.k==v);if(!x||!S.spent)return;Object.assign(S.spent,{a:num(x.a),n:x.n});addSpent(x.id)},
   spto:v=>{if(S.spent.edit){S.spent.to=v;return render()}addSpent(v)},
   spsave:()=>saveSpent(),
   spback:()=>go(S.spent?.list?'pays':'item'),

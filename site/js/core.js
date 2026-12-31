@@ -23,7 +23,7 @@ function one(s){
 export const emptyMonth=()=>({in:[],bills:[],spend:[],save:[]});
 export const emptyDoc=(cur='EUR',pay=1)=>({set:{cur,pay,rem:false,early:1},months:{},goals:{}});
 const money=v=>Math.max(-1e12,Math.min(1e12,Number(v)||0)),amount=v=>{v=Number(v);return v>0?Math.min(v,1e12):0},int=(v,a,b)=>{v=Math.round(Number(v));return v>=a&&v<=b?v:0};
-const ID=/^[a-z0-9-]{1,24}$/,KEY=/^\d{4}-(0[1-9]|1[0-2])$/,TO=/^(in|bills|spend|save):[a-z0-9-]{1,24}$/,SEEN=/^\d{4}-\d\d\|(new|(in|bills|spend|save):[a-z0-9-]{1,24})$/;
+const ID=/^[a-z0-9-]{1,24}$/,KEY=/^\d{4}-(0[1-9]|1[0-2])$/,TO=/^(in|bills|spend|save):[a-z0-9-]{1,24}$/,FIRM=/^(\d{8}|\d{10}|[a-z ]{3,40})$/,SEEN=/^\d{4}-\d\d\|(new|(in|bills|spend|save):[a-z0-9-]{1,24})$/;
 // Backup files, the account and a partner's edits all pass through here before they reach the page.
 export function clean(d){
   if(!d||typeof d!='object')return emptyDoc();
@@ -62,6 +62,7 @@ export function clean(d){
   some('free',pairs(d.free,([k,v])=>day.test(k)&&v===1,800));
   some('seen',pairs(d.seen,([k,v])=>/^[a-z0-9]{1,16}$/.test(k)&&SEEN.test(v),3000));
   some('shops',pairs(d.shops,([k,v])=>/^[a-z ]{3,40}$/.test(k)&&TO.test(v),1000));
+  some('firms',pairs(d.firms,([k,v])=>FIRM.test(k)&&typeof v=='string'&&v.trim()&&v.length<=80,500));
   return o;
 }
 
@@ -254,7 +255,15 @@ export function names(doc,q='',n=4){
   for(const m of Object.values(doc.months))for(const r of m.spend)for(const e of r.log||[]){const t=plain(e.n||'').trim();if(!t||e.a<0)continue;const x=o.get(t)||{t,c:0,d:''};x.c++;if(e.d>=x.d)Object.assign(x,{n:e.n,d:e.d,id:r.id});o.set(t,x)}
   return [...o.values()].filter(x=>rows.some(r=>r.id==x.id)&&(s?(' '+x.t).includes(' '+s):x.c>1)).sort((a,b)=>b.t.startsWith(s)-a.t.startsWith(s)||b.c-a.c||(a.d<b.d?1:-1)).slice(0,n);
 }
+// paid at the same price at least twice in the last 60 days: one tap adds it again
+export function often(doc,n=4){
+  const rows=monthAt(doc,curKey(doc)).spend,from=dayBack(60),o=new Map;
+  for(const m of Object.values(doc.months))for(const r of m.spend)for(const e of r.log||[]){const t=plain(e.n||'').trim();if(!t||!(e.a>0)||e.d<from)continue;const k=e.a+'|'+t,x=o.get(k)||{k,a:e.a,c:0,d:''};x.c++;if(e.d>=x.d)Object.assign(x,{n:e.n,d:e.d,id:r.id});o.set(k,x)}
+  return [...o.values()].filter(x=>x.c>1&&rows.some(r=>r.id==x.id)).sort((a,b)=>b.c-a.c||(a.d<b.d?1:-1)).slice(0,n);
+}
 export const known=(doc,q)=>{const s=plain(q||'').trim();return s?names(doc,s,1e4).find(x=>x.t==s):undefined};
+// a name from a receipt that somebody typed over: next time the same company gets that name. read: what the receipt itself said
+export function learn(doc,firm,read,n){if(!firm||!n)return;if(n!=read)(doc.firms??={})[firm]=n;else if(doc.firms)delete doc.firms[firm]}
 // what a list of payments comes to: this year, and in all
 export const total=l=>{const y=dayBack(0).slice(0,4),now=l.filter(e=>e.d.startsWith(y)),add=l=>cents(l.reduce((t,e)=>t+e.a,0));return {a:add(now),n:now.length,all:add(l),c:l.length}};
 export const daysSince=d=>Math.round((new Date(dayBack(0)+'T12:00')-new Date(d.slice(0,10)+'T12:00'))/864e5);
@@ -387,7 +396,7 @@ const PICK=new Set(Object.values(ICONS).flat());
 export const plain=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ł/g,'l');
 const w=s=>new RegExp('\\b('+s+')\\b');
 const CATS=[
-  ['fork',w('eating out|restaurants?|restauracia|restaurace|restauracja|cafe|coffee|kaviaren|mcdonald\\w*|kfc|burger|pizza|pizzeria|bistro|starbucks|costa|subway|wolt|foodora|bolt food|uber eats|deliveroo|just eat|takeaway|fast food|lunch|obed\\w*|pub|bar|bufet|jedalen|jidelna|stolowka|hospoda|krcma|kav[aua]|kafe|kaw[ay]|caj|ranajky|snidane|sniadanie|vecera|vecere|kolacja|obiad\\w*|kebab|piv[ao]|piw[ao]|zmrzlina|lody|cukraren|cukrarna|cukiernia|pyszne|glovo|damejidlo|dame jidlo')],
+  ['fork',w('eating out|restaurants?|restauracia|restaurace|restauracja|cafe|coffee|kaviaren|mcdonald\\w*|kfc|burger|pizza|pizzeria|bistro|starbucks|costa|subway|wolt|foodora|bolt food|uber eats|deliveroo|just eat|takeaway|fast food|lunch|dinner|obed\\w*|pub|bar|bufet|jedalen|jidelna|stolowka|hospoda|krcma|kav[aua]|kafe|kaw[ay]|caj|ranajky|snidane|sniadanie|vecera|vecere|kolacja|obiad\\w*|kebab|piv[ao]|piw[ao]|zmrzlina|lody|cukraren|cukrarna|cukiernia|pyszne|glovo|damejidlo|dame jidlo')],
   ['umb',w('rainy|emergency|savings?|uspory|rezerva')],['gift',w('gifts?|presents?|darcek|darek|prezent|christmas')],
   ['bank',w('loans?|credit|debt|uver|pozicka|pujcka|kredyt|lease|leasing')],['shield',w('insurance|poisten\\w*|poistovna|pojist\\w*|ubezpiecz\\w*|allianz|generali|uniqa|kooperativa|axa|pzu')],
   ['home',w('rent|mortgage|housing|flat|apartment|najom|najem|hypoteka|czynsz|hipoteka|sprava domu|council tax')],['bolt',w('electric\\w*|energy|energie|power|heating|gas|water|elektrin\\w*|plyn|prad|voda|kurenie|zse|sse|vse|spp|eon|enea|energa|ogrzewanie|innogy|cez|tauron|pge|british gas|octopus')],
